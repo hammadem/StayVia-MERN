@@ -1,0 +1,39 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+
+export default function Nav({ currUser, onSubmit }) {
+    return (
+        <nav className="navbar navbar-expand-md bg-white border-bottom sticky-top">
+            <div className="row mt-2 logo-web">
+                <div className="col-2">
+                    <Link className="icon-logo" to="/listings" style={{ marginRight: "1rem" }}><i className="fa-regular fa-compass">&nbsp;</i></Link>
+                </div>
+                <div className="col icontxt-web">
+                    <Link className="navbar-brand" to="/listings"><span className="icon-text">stayvia</span></Link>
+                </div>
+            </div>
+            <button className="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNavAltMarkup" aria-label="Toggle navigation">
+                <span className="navbar-toggler-icon"></span>
+            </button>
+            <div className="collapse navbar-collapse navelements" id="navbarNavAltMarkup">
+                <div className="navbar-nav mt-1">
+                    <Link className="nav-link explore-btn" to="/listings">Explore</Link>
+                </div>
+                <div className="navbar-nav ms-auto">
+                    <form className="d-flex" method="POST" action="/listings/search" role="search" onSubmit={onSubmit}>
+                        <input className="form-control me-2 search-bar" type="search" name="destination" minLength={1} placeholder="Your destination ?" />
+                        <button className="btn search-btn" type="submit">Search<i className="fa-solid fa-magnifying-glass-location search-icon" style={{ color: '#ffffff' }}></i></button>
+                    </form>
+                </div>
+                <div className="navbar-nav mt-1 ms-auto">
+                    <Link className="nav-link" to="/listings/new">List your space</Link>
+                    {!currUser && <>
+                        <Link className="nav-link" to="/login"><b>login</b></Link>
+                        <Link className="nav-link" to="/signup"><b>sign up</b></Link>
+                    </>}
+                    {currUser && <Link className="nav-link" to="/logout"><b>logout</b></Link>}
+                </div>
+            </div>
+        </nav>
+    );
+}

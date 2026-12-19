@@ -1,186 +1,144 @@
-# StayVia
+# StayVia — MERN
 
-StayVia is a full-stack accommodation listing and review web application built with MongoDB, Express.js, Node.js, and EJS. It allows users to browse stays, create listings, upload images, manage reviews, search destinations, and interact with location-based listing data.
+StayVia is a full-stack accommodation listing and review application. This repository migrates the original StayVia EJS frontend to React while retaining the original layouts, Bootstrap and Font Awesome assets, styles, routes, MongoDB models, Passport sessions, Cloudinary uploads, Mapbox geocoding, Joi validation, and listing/review features.
 
-## Live Demo
+The [original StayVia project](https://github.com/hammadem/StayVia) and its existing deployment are unchanged.
 
-https://stayvia-neec.onrender.com/listings
-
-## Features
-
-- User registration, login, and logout
-- Secure authentication using Passport.js
-- Create, view, edit, and delete accommodation listings
-- Upload listing images using Cloudinary
-- Add and delete reviews
-- Star rating system
-- Listing ownership authorization
-- Review ownership authorization
-- Category-based listing browsing
-- Search functionality
-- Location support using Mapbox
-- Flash messages for user feedback
-- Server-side validation using Joi
-- MongoDB-backed session storage
-- EJS-based server-side rendering
-- Responsive frontend styling
-
-## Tech Stack
-
-### Backend
-
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-
-### Frontend
-
-- EJS
-- CSS
-- JavaScript
-
-### Authentication and Security
-
-- Passport.js
-- Passport Local Strategy
-- Passport Local Mongoose
-- Express Session
-- Connect Mongo
-
-### Image and Location Services
-
-- Cloudinary
-- Multer
-- Multer Storage Cloudinary
-- Mapbox SDK
-
-### Validation and Utilities
-
-- Joi
-- Method Override
-- Connect Flash
-- dotenv
-
-## Project Structure
+## Project structure
 
 ```text
-StayVia/
-│
+StayVia-MERN/
+├── Frontend/
+│   ├── public/css/                # Original CSS and rating styles
+│   ├── src/
+│   │   ├── views/
+│   │   │   ├── includes/          # Nav, Flash, Footer, Map, shared form fields
+│   │   │   ├── layouts/           # Boilerplate layout
+│   │   │   ├── Index.jsx
+│   │   │   ├── Show.jsx
+│   │   │   ├── New.jsx
+│   │   │   ├── Edit.jsx
+│   │   │   ├── Signin.jsx
+│   │   │   ├── Signup.jsx
+│   │   │   └── Error.jsx
+│   │   ├── utils/api.js
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── index.html
+│   ├── vite.config.js
+│   └── package.json
+├── Backend/
+│   ├── controllers/
+│   ├── routers/
+│   ├── models/
+│   ├── init/
+│   ├── utils/
+│   ├── test/
+│   ├── app.js
+│   ├── Cloud_Config.js
+│   ├── middlewares.js
+│   ├── schema.js
+│   ├── cron-refresher.js
+│   ├── .env.example
+│   └── package.json
 ├── Images/
-├── controllers/
-├── init/
-├── models/
-├── public/
-├── routers/
-├── utils/
-├── views/
-│
-├── app.js
-├── Cloud_Config.js
-├── cron-refresher.js
-├── middlewares.js
-├── schema.js
+├── LICENSE
 ├── package.json
-├── package-lock.json
-└── .gitignore
-````
-
-## Installation
-
-Clone the repository:
-
-```bash
-git clone https://github.com/hammadem/StayVia.git
+└── README.md
 ```
 
-Move into the project folder:
+## Install and run locally
+
+Use Node.js 22.12+ (or a newer supported version) and npm.
 
 ```bash
-cd StayVia
+git clone https://github.com/hammadem/StayVia-MERN.git
+cd StayVia-MERN
+npm run setup
 ```
 
-Install dependencies:
+Copy `Backend/.env.example` to `Backend/.env` and supply your own configuration. Do not commit the .env file.
+
+| Variable | Purpose |
+|---|---|
+| ATLAS_DB | MongoDB connection string |
+| SECRET | Session signing secret |
+| CLOUD_NAME, CLOUD_API, CLOUD_API_SECRET | Cloudinary configuration |
+| MAP_TOKEN | Backend Mapbox geocoding token |
+| MAP_PUBLIC_TOKEN | Optional public Mapbox browser token (required if MAP_TOKEN is secret) |
+| PORT | Backend port, default 8080 |
+| KEEP_ALIVE_URL | Optional URL for the original 14-minute cron keep-alive; use your own deployment |
+
+Start two terminals from the repository root:
 
 ```bash
-npm install
+npm run dev:backend
 ```
-
-Create a `.env` file in the root directory:
-
-```env
-ATLAS_DB=your_mongodb_connection_string
-SECRET=your_session_secret
-
-CLOUD_NAME=your_cloudinary_cloud_name
-CLOUD_API=your_cloudinary_api_key
-CLOUD_API_SECRET=your_cloudinary_api_secret
-
-MAP_TOKEN=your_mapbox_access_token
-```
-
-## Running Locally
-
-Start the development server:
 
 ```bash
+npm run dev:frontend
+```
+
+Open http://localhost:5173/listings. The Vite proxy forwards /api requests to Express on port 8080. Passport still uses the same MongoDB-backed cookie sessions; no JWT conversion or database migration is required.
+
+## EJS variables to React props
+
+The Express controllers still use the same route paths and database queries. Each former render returns a JSON object. For example, GET /api/listings returns:
+
+```json
+{
+  "view": "index",
+  "listPresent": [],
+  "success": [],
+  "error": [],
+  "currUser": null,
+  "reqPath": "/listings"
+}
+```
+
+`App.jsx` selects the corresponding React view and spreads the server response into its props. The common layout receives `currUser`, `success`, `error`, and `reqPath` just as it did with EJS.
+
+| Original route | HTTP method | JSON view / response |
+|---|---|---|
+| /listings | GET | index: listPresent |
+| /listings/category/:categoryName | GET | index: listPresent |
+| /listings/search | POST | index: listPresent (or redirectTo) |
+| /listings/new | GET | new |
+| /listings | POST (multipart) | redirectTo |
+| /listings/:id | GET | show: listingDet, mapToken |
+| /listings/:id/edit | GET | edit: listing, originalURl, categories |
+| /listings/:id | PUT (multipart) | redirectTo |
+| /listings/:id | DELETE | redirectTo |
+| /listings/:id/review | POST | redirectTo |
+| /listings/:id/reviews/:reviewId | DELETE | redirectTo |
+| /signup | GET / POST | signup / redirectTo |
+| /login | GET / POST | signin / redirectTo |
+| /logout | GET | redirectTo |
+
+React calls these routes with an /api prefix, leaving the browser page URLs unchanged. For example, the visible page /listings/123 uses GET /api/listings/123. When Express is run without a built frontend, the original unprefixed backend URLs are also available. Method-override form actions such as POST /listings/:id?_method=PUT remain supported.
+
+Former res.redirect calls now send `{ "redirectTo": "/listings" }`. React navigates there and the following page request consumes the original session flash messages. Error pages receive `err: { status, message }` as a prop.
+
+## Production build
+
+```bash
+npm run setup
+npm run build
 npm start
 ```
 
-The application will run at:
+Express serves Frontend/dist at the original page URLs and the JSON API under /api, including SPA reloads and direct links. Set NODE_ENV=production and the environment values on your hosting platform; production sessions require HTTPS. For Render, the build command is `npm run setup && npm run build` and the start command is `npm start`.
 
-```text
-http://localhost:8080
+## Tests
+
+```bash
+npm test
 ```
 
-## Core Functionality
+The backend tests exercise the JSON page contract and routes with mocked database models/sessions rather than using real service credentials. Full integration with MongoDB, Cloudinary and Mapbox requires your own configured services.
 
-### Listings
-
-Users can create, view, update, and delete accommodation listings. Each listing includes details such as title, description, image, price, location, country, and category.
-
-### Reviews
-
-Authenticated users can add reviews to listings. Reviews include a rating and comment. Users can only delete reviews they created.
-
-### Authentication
-
-StayVia uses Passport.js for local authentication. Users can sign up, log in, and log out securely.
-
-### Image Uploads
-
-Listing images are uploaded and stored using Cloudinary. Multer handles the file upload process.
-
-### Location Support
-
-Mapbox is used for geocoding and location-based listing functionality.
-
-## Environment Variables
-
-| Variable           | Description                        |
-| ------------------ | ---------------------------------- |
-| `ATLAS_DB`         | MongoDB database connection string |
-| `SECRET`           | Secret key for session management  |
-| `CLOUD_NAME`       | Cloudinary cloud name              |
-| `CLOUD_API`        | Cloudinary API key                 |
-| `CLOUD_API_SECRET` | Cloudinary API secret              |
-| `MAP_TOKEN`        | Mapbox access token                |
-
-## Authorization Rules
-
-* Only logged-in users can create listings.
-* Only the listing owner can edit or delete their listing.
-* Only logged-in users can add reviews.
-* Only the review author can delete their review.
-
-## Deployment
-
-Before deployment, make sure all required environment variables are added to the hosting platform.
-
-## Author
-
-Developed by [hammadem](https://github.com/hammadem)
+The existing seed script in Backend/init is intentionally not run by startup. It deletes existing listings before inserting seed data; use it only against a disposable development database.
 
 ## License
 
-This project is licensed under the ISC License. See the [LICENSE](LICENSE) file for details.
+ISC. Developed by [hammadem](https://github.com/hammadem).
