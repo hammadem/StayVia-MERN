@@ -35,13 +35,9 @@ export default function App() {
     const [notice, setNotice] = useState(null);
 
     useEffect(() => {
-        const controller = new AbortController();
-        api.get('/auth/session', { signal: controller.signal })
-            .then(({ data }) => { if (!controller.signal.aborted) setUser(data.user); })
-            .catch(error => {
-                if (!controller.signal.aborted) setSessionError(error.response?.data?.message || 'Unable to load your session');
-            });
-        return () => controller.abort();
+        api.get('/auth/session')
+            .then(({ data }) => setUser(data.user))
+            .catch(error => setSessionError(error.response?.data?.message || 'Unable to load your session'));
     }, []);
 
     useEffect(() => {

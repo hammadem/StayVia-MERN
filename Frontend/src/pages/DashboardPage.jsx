@@ -7,13 +7,9 @@ export default function DashboardPage({ user }) {
     const [data, setData] = useState(null);
     const [error, setError] = useState('');
     useEffect(() => {
-        const controller = new AbortController();
-        api.get('/dashboard', { signal: controller.signal })
-            .then(response => { if (!controller.signal.aborted) setData(response.data); })
-            .catch(error => {
-                if (!controller.signal.aborted) setError(error.response?.data?.message || 'Unable to load dashboard');
-            });
-        return () => controller.abort();
+        api.get('/dashboard')
+            .then(({ data }) => setData(data))
+            .catch(error => setError(error.response?.data?.message || 'Unable to load dashboard'));
     }, []);
 
     if (error) return <ErrorPage message={error} />;

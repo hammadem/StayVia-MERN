@@ -13,15 +13,16 @@ export default function ListingsPage() {
     const [showTax, setShowTax] = useState(false);
 
     useEffect(() => {
-        const controller = new AbortController();
+        let active = true;
         setListings(null);
         setError('');
-        api.get('/listings', { params: { destination, category }, signal: controller.signal })
-            .then(({ data }) => { if (!controller.signal.aborted) setListings(data.listings); })
+        api.get('/listings', { params: { destination, category } })
+            .then(({ data }) => { if (active) setListings(data.listings); })
             .catch(error => {
-                if (!controller.signal.aborted) setError(error.response?.data?.message || 'Unable to load listings');
+                if (active) setError(error.response?.data?.message || 'Unable to load listings');
             });
-        return () => controller.abort();
+        // Ignore old results when the search changes.
+        return () => { active = false; };
     }, [destination, category]);
 
     return (

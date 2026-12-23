@@ -13,15 +13,15 @@ export default function EditListingPage({ user, notify, onSessionExpired }) {
     const [pending, setPending] = useState(false);
 
     useEffect(() => {
-        const controller = new AbortController();
+        let active = true;
         setListing(null);
         setLoadError('');
-        api.get('/listings/' + encodeURIComponent(id), { signal: controller.signal })
-            .then(({ data }) => { if (!controller.signal.aborted) setListing(data.listing); })
+        api.get('/listings/' + encodeURIComponent(id))
+            .then(({ data }) => { if (active) setListing(data.listing); })
             .catch(error => {
-                if (!controller.signal.aborted) setLoadError(error.response?.data?.message || 'Unable to load listing');
+                if (active) setLoadError(error.response?.data?.message || 'Unable to load listing');
             });
-        return () => controller.abort();
+        return () => { active = false; };
     }, [id]);
 
     async function handleSubmit(event) {
