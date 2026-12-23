@@ -46,7 +46,11 @@ async function getListing(req, res) {
 async function updateListing(req, res) {
     const { id } = req.params;
     const image = req.file ? { url: req.file.path, filename: req.file.filename } : req.listing.image;
-    const geometry = await locationGeometry(req.body.location);
+    const sameLocation = req.body.location === req.listing.location && req.body.country === req.listing.country;
+    const savedGeometry = req.listing.geometry;
+    const geometry = sameLocation && savedGeometry?.coordinates?.length === 2
+        ? savedGeometry
+        : await locationGeometry(req.body.location);
     await Listing.findByIdAndUpdate(id, { ...req.body, image, geometry }, { runValidators: true });
     res.json({ id, message: "Listing Updated !" });
 }

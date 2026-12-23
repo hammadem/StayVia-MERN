@@ -28,15 +28,8 @@ async function signup(req, res, next) {
     });
 }
 
-function login(req, res, next) {
-    req.app.locals.passport.authenticate("local", (error, user, info) => {
-        if (error) return next(error);
-        if (!user) return next(new ExpressError(401, info?.message || "Invalid username or password"));
-        req.logIn(user, error => {
-            if (error) return next(error);
-            res.json({ user: publicUser(user), message: "Welcome Back !" });
-        });
-    })(req, res, next);
+function login(req, res) {
+    res.json({ user: publicUser(req.user), message: "Welcome Back !" });
 }
 
 function logout(req, res, next) {

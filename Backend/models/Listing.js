@@ -1,6 +1,7 @@
 const mongoose = require ('mongoose');
 const Review = require ('./Review');
 const User = require ('./User');
+const categories = require('../constants/categories');
 
 const listingSchema = new mongoose.Schema ({
     title: {
@@ -49,13 +50,13 @@ const listingSchema = new mongoose.Schema ({
       },
     category: {
         type: String,
-        enum: ['Homestays','Beachfront','Resorts','Mountains','City Apartments','Amazing Pools','Farms','Arctic','Camping'],
+        enum: categories,
         required: true
     }
 });
 
 listingSchema.post ('findOneAndDelete', async (listing)=>{
-    await Review.deleteMany ({_id: {$in: listing.reviews}});
+    if (listing) await Review.deleteMany ({_id: {$in: listing.reviews}});
 });
 
 const Listing = mongoose.model ('Listing',listingSchema);

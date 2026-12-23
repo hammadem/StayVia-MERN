@@ -1,31 +1,37 @@
-require('dotenv').config();
-if (!process.env.ATLAS_DB) throw new Error('ATLAS_DB environment variable is required');
-const path = require('path')
+require('dotenv').config({ quiet: true });
 const mongoose = require('mongoose');
-let Listing = require('../models/Listing.js');
-let initData = require('./dataUpdated.js');
-main()
-.then(()=>{
-    console.log('DB connection successful');
-})
-.catch((err)=>{
-    console.log(err);
-});
-async function main() {
-    await mongoose.connect(process.env.ATLAS_DB);
+const Listing = require('../models/Listing');
+const User = require('../models/User');
+const { data } = require('./data');
+
+async function seed() {
+    const { ATLAS_DB, SEED_OWNER_ID, NODE_ENV } = process.env;
+    if (NODE_ENV === 'production') throw new Error('Do not seed a production database');
+    if (!ATLAS_DB || !mongoose.isValidObjectId(SEED_OWNER_ID)) {
+        throw new Error('Set ATLAS_DB and SEED_OWNER_ID to a development database and existing user');
+    }
+
+    await mongoose.connect(ATLAS_DB);
+    try {
+        if (!await User.exists({ _id: SEED_OWNER_ID })) throw new Error('Seed owner does not exist');
+        if (await Listing.exists({})) throw new Error('Seed requires an empty listings collection; existing data was not changed');
+        // Seed only an empty development database. Sample images are external URLs, not owned Cloudinary assets.
+        const listings = data.map(listing => ({
+            ...listing,
+            image: { ...listing.image, filename: 'Default' },
+            owner: SEED_OWNER_ID,
+        }));
+        await Listing.insertMany(listings);
+        console.log('Sample listings added');
+    } finally {
+        await mongoose.disconnect();
+    }
 }
 
-let initdata = async () =>{
-    await Listing.deleteMany({});
-    let updated = initData.data.map(obj=>({ ...obj, owner: '68a3ac8ec9540dea665e2a79'}));
-    console.log (updated);
-    await Listing.insertMany(updated).then(()=>{
-        console.log("Data Loaded into Database");
-    })
-    .catch((err)=>{
-        console.log(err.errors)
+if (require.main === module) {
+    seed().catch(error => {
+        console.error(error.message);
+        process.exitCode = 1;
     });
-    
 }
-
-initdata();
+module.exports = seed;

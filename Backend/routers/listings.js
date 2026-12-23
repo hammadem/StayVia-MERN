@@ -2,7 +2,7 @@ const express = require("express");
 const multer = require("multer");
 const { storage, delImageCloudinary } = require("../Cloud_Config");
 const { requireLogin, requireOwner, validateListing } = require("../middlewares");
-const { getListings, getListing, createListing, updateListing, deleteListing } = require("../controllers/listingctrl");
+const { getListings, getListing, createListing, updateListing, deleteListing } = require("../controllers/listingController");
 const reviews = require("./reviews");
 
 const router = express.Router();

@@ -1,14 +1,32 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import api from '../utils/api.js';
 
-export default function Nav({ user, pending, onLogout }) {
+export default function Nav({ user, onLogout, notify }) {
     const navigate = useNavigate();
+    const location = useLocation();
+    const [pending, setPending] = useState(false);
+
+    async function logout() {
+        setPending(true);
+        try {
+            const { data } = await api.post('/auth/logout');
+            onLogout(data);
+        } catch (error) {
+            notify(error.response?.data?.message || 'Unable to log out', true);
+        } finally {
+            setPending(false);
+        }
+    }
 
     function searchListings(event) {
         event.preventDefault();
         const destination = new FormData(event.currentTarget).get('destination').trim();
         if (!destination) return;
-        navigate('/listings/search?' + new URLSearchParams({ destination }));
+        const params = new URLSearchParams({ destination });
+        const category = new URLSearchParams(location.search).get('category');
+        if (location.pathname === '/listings' && category) params.set('category', category);
+        navigate('/listings?' + params);
     }
 
     return (
@@ -42,7 +60,7 @@ export default function Nav({ user, pending, onLogout }) {
                     </>}
                     {user && <>
                         <Link className="nav-link" to="/dashboard"><b>Dashboard</b></Link>
-                        <form onSubmit={onLogout}><button className="nav-link btn btn-link" type="submit" disabled={pending}><b>logout</b></button></form>
+                        <button className="nav-link btn btn-link" type="button" onClick={logout} disabled={pending}><b>logout</b></button>
                     </>}
                 </div>
             </div>

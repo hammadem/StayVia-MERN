@@ -1,11 +1,23 @@
-import useApi from '../hooks/useApi.js';
+import { useEffect, useState } from 'react';
+import api from '../utils/api.js';
 import ErrorPage from './ErrorPage.jsx';
 import { Link } from 'react-router-dom';
 
 export default function DashboardPage({ user }) {
-    const { data, loading, error } = useApi('/dashboard');
-    if (loading) return <p role="status" className="text-center mt-4">Loading...</p>;
-    if (error) return <ErrorPage message={error.message} />;
+    const [data, setData] = useState(null);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        const controller = new AbortController();
+        api.get('/dashboard', { signal: controller.signal })
+            .then(response => { if (!controller.signal.aborted) setData(response.data); })
+            .catch(error => {
+                if (!controller.signal.aborted) setError(error.response?.data?.message || 'Unable to load dashboard');
+            });
+        return () => controller.abort();
+    }, []);
+
+    if (error) return <ErrorPage message={error} />;
+    if (!data) return <p role="status" className="text-center mt-4">Loading...</p>;
     const { stats, listings: myListings } = data;
     const { listingCount = 0, averageRating = null, ratedListings = 0 } = stats || {};
     return (

@@ -373,9 +373,10 @@ body {
     display: flex;
     flex-direction: row;
     align-items: center;
-    overflow: hidden;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
     scroll-behavior: smooth;
-
 }
 
 .filter {
@@ -401,6 +402,7 @@ body {
 }
 
 #taxPriceToggle {
+    flex-shrink: 0;
     border: 1px solid rgba(0, 0, 0, 0.637);
     display: flex;
     align-items: center;
@@ -418,15 +420,6 @@ body {
     font-family: "Plus Jakarta Sans", sans-serif;
 }
 
-.scroll-btn {
-    background: none;
-    border: none;
-    font-size: 1.3rem;
-    cursor: pointer;
-    padding: 5px 10px;
-    z-index: 10;
-    display: none;
-}
 
 @media (max-width:460px) {
     .filter {
@@ -435,10 +428,7 @@ body {
     .form-check-label {
         font-size: 0.9rem !important;
     }
-    .scroll-btn {
-        font-size: 1rem;
-        padding: 0.8px !important;
-    }
+
     .form-switch {
         margin-bottom: 0.5rem !important;
         margin-left: 0.55rem !important;
@@ -447,10 +437,7 @@ body {
 }
 
 @media (max-width:449px) {
-    .scroll-btn {
-        font-size: 0.8rem;
-        padding: 1px !important;
-    }
+
     .filter {
         font-size: 0.6rem !important;
         margin-right: 1rem !important;
@@ -472,10 +459,7 @@ body {
 }
 
 @media (max-width:399px) {
-    .scroll-btn {
-        font-size: 0.7rem;
-        padding: 0.7px !important;
-    }
+
     .filter {
         font-size: 0.6rem !important;
         margin-right: 0.9rem !important;

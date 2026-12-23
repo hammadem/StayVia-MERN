@@ -12,9 +12,13 @@ require.cache[clientPath].exports = () => ({});
 const geocodingPath = require.resolve("@mapbox/mapbox-sdk/services/geocoding");
 require(geocodingPath);
 const geometry = { type: "Point", coordinates: [73.05, 33.69] };
+const changedGeometry = { type: "Point", coordinates: [74.35, 31.55] };
+const geocodeQueries = [];
 require.cache[geocodingPath].exports = () => ({
     forwardGeocode: ({ query }) => ({
         send: async () => {
+            geocodeQueries.push(query);
+            if (query === "Lahore") return { body: { features: [{ geometry: changedGeometry }] } };
             if (query === "stayvia") throw new Error("Mock Mapbox outage");
             return { body: { features: ["Islamabad", "Capital Area"].includes(query) ? [{ geometry }] : [] } };
         }
@@ -39,6 +43,7 @@ test("StayVia resource API, session auth, validation and listing/review operatio
         reviews: [reviewId],
     };
     const review = { _id: reviewId, author: visitorId, rating: 5, comment: "Great" };
+    assert.equal(Review.schema.path("datePosted").defaultValue, Date.now);
     const dashboardListings = [
         { _id: id, owner: ownerId, title: listing.title, image: listing.image, price: 5000, location: "Islamabad", country: "Pakistan", reviews: [{ rating: 5 }, { rating: 3 }] },
         { _id: new mongoose.Types.ObjectId(), owner: ownerId, title: "Mountain cabin", price: 6000, reviews: [{ rating: 3 }] },
@@ -155,11 +160,11 @@ test("StayVia resource API, session auth, validation and listing/review operatio
     const post = fields => ({
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields),
     });
-    function listingForm(method = "POST", withImage = false) {
+    function listingForm(method = "POST", withImage = false, location = "Islamabad") {
         const form = new FormData();
         for (const [key, value] of Object.entries({
             title: "New home", description: "Beautiful home", price: "6500",
-            country: "Pakistan", location: "Islamabad", category: "Homestays"
+            country: "Pakistan", location, category: "Homestays"
         })) form.append(key, value);
         if (withImage) form.append("image", new Blob(["test-image"], { type: "image/jpeg" }), "home.jpg");
         return { method, body: form };
@@ -243,14 +248,29 @@ test("StayVia resource API, session auth, validation and listing/review operatio
     assert.equal(String(operations.at(-1).created.owner), String(ownerId));
     assert.deepEqual(operations.at(-1).created.geometry.coordinates, geometry.coordinates);
     assert.equal((await api("/api/listings", post({ title: "Incomplete" }))).status, 400);
-    r = await api(listingPath, listingForm("PUT"));
-    assert.equal(r.status, 200);
+    const beforeEdit = geocodeQueries.length;
+    // A text/price-only update can succeed without Mapbox.
+    const originalToken = process.env.MAP_TOKEN;
+    delete process.env.MAP_TOKEN;
+    try {
+        r = await api(listingPath, listingForm("PUT"));
+        assert.equal(r.status, 200);
+    } finally {
+        process.env.MAP_TOKEN = originalToken;
+    }
+    assert.equal(geocodeQueries.length, beforeEdit);
+    assert.deepEqual(operations.at(-1).update.geometry, geometry);
     assert.equal(r.data.id, String(id));
     assert.equal(operations.at(-1).update.title, "New home");
     assert.equal(operations.at(-1).update.image.url, listing.image.url);
     r = await api(listingPath, listingForm("PUT", true));
     assert.equal(r.status, 200);
     assert.equal(operations.at(-1).update.image.filename, "mock-upload");
+    assert.equal(geocodeQueries.length, beforeEdit);
+    r = await api(listingPath, listingForm("PUT", false, "Lahore"));
+    assert.equal(r.status, 200);
+    assert.equal(geocodeQueries.at(-1), "Lahore");
+    assert.deepEqual(operations.at(-1).update.geometry, changedGeometry);
     assert.equal((await api(listingPath + "?_method=PUT", listingForm())).status, 404);
 
     assert.equal((await api(reviewsPath, post({ comment: "owner review", rating: 5 }))).status, 403);
