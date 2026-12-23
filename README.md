@@ -12,7 +12,7 @@ StayVia-MERN/
 │   ├── public/css/                # Original CSS and rating styles
 │   ├── src/
 │   │   ├── components/            # Nav, Notice, Footer, Map, ListingFields
-│   │   ├── hooks/useApi.js         # Resource loading and refetching
+│   │   ├── constants/categories.js # Display categories and icons
 │   │   ├── pages/                  # React Router page components
 │   │   │   ├── ListingsPage.jsx
 │   │   │   ├── ListingDetailsPage.jsx
@@ -29,6 +29,7 @@ StayVia-MERN/
 │   ├── vite.config.js
 │   └── package.json
 ├── Backend/
+│   ├── constants/
 │   ├── controllers/
 │   ├── routers/
 │   ├── models/
@@ -39,7 +40,7 @@ StayVia-MERN/
 │   ├── Cloud_Config.js
 │   ├── middlewares.js
 │   ├── schema.js
-│   ├── cron-refresher.js
+│   ├── keep-alive.js
 │   ├── .env.example
 │   └── package.json
 ├── Images/
@@ -68,7 +69,8 @@ Copy `Backend/.env.example` to `Backend/.env` and supply your own configuration.
 | MAP_TOKEN | Backend Mapbox geocoding token |
 | MAP_PUBLIC_TOKEN | Optional public Mapbox browser token (required if MAP_TOKEN is secret) |
 | PORT | Backend port, default 8080 |
-| KEEP_ALIVE_URL | Optional URL for the original 14-minute cron keep-alive; use your own deployment |
+| KEEP_ALIVE_URL | Optional URL for a 14-minute keep-alive request; leave unset if unnecessary |
+| SEED_OWNER_ID | Existing development user ID; only needed for the optional seed script |
 
 Start two terminals from the repository root:
 
@@ -84,7 +86,7 @@ Open http://localhost:5173/listings. The Vite proxy forwards /api requests to Ex
 
 ## Frontend and backend integration
 
-React Router in `Frontend/src/App.jsx` defines the browser routes. Each page loads the resources it needs using `useApi` and the shared fetch client in `utils/api.js`. React also manages the signed-in user, protected routes, notifications, form validation and navigation after actions. The backend never selects a React component or returns a browser redirect.
+React Router in `Frontend/src/App.jsx` defines the browser routes. Pages call Axios directly with the small shared client in `utils/api.js` (for example, `api.get("/listings")` or `api.post("/listings", formData)`). They handle loading, submission, errors and navigation locally. App manages session state, protected routes and notifications. Forms use native HTML validation, with Joi on the server. The backend never selects a React component or returns a browser redirect.
 
 For example, the URL `/listings/123` renders ListingDetailsPage, which calls `GET /api/listings/123`. A collection request returns:
 
@@ -111,7 +113,7 @@ For example, the URL `/listings/123` renders ListingDetailsPage, which calls `GE
 
 Listing upload fields are `title`, `description`, `price`, `location`, `country`, `category`, and optional `image`. Errors return a standard HTTP status (400, 401, 403, 404 or 500) and a JSON object with a `message` field. There are no page-render responses or unprefixed API routes.
 
-Search uses the collection endpoint and supports accommodation names, destinations, countries and geocoded destinations. Category filtering also uses the collection endpoint. Existing browser URLs for listing details, creation, editing, search and categories remain React Router routes. No-match results display an empty state.
+Search and categories use one browser route, such as `/listings?destination=Islamabad&category=Homestays`, backed by the same collection endpoint. Old search and category bookmarks redirect to this route. Search still supports accommodation names, destinations, countries and geocoded destinations. No-match results display an empty state.
 
 The dashboard displays a user's listing count, portfolio average star rating (the mean of rated listings' individual averages), and their own listings with review counts and links to view or edit them. Unrated listings are excluded from the average.
 
@@ -135,9 +137,17 @@ Express serves Frontend/dist at the original page URLs and the JSON API under /a
 npm test
 ```
 
-Backend tests exercise REST endpoints, session authentication, validation, access controls, and listing/review operations with mocked database models and services. Frontend tests cover the JSON API client, HTTP errors, and multipart encoding. Full integration with MongoDB, Cloudinary and Mapbox requires your own configured services.
+Backend tests exercise REST endpoints, session authentication, validation, access controls, safe seeding and listing/review operations with mocked database models and services. Frontend tests cover Axios queries, JSON requests, uploads, HTTP errors, and category consistency. Full integration with MongoDB, Cloudinary and Mapbox requires your own configured services.
 
-The existing seed script in Backend/init is intentionally not run by startup. It deletes existing listings before inserting seed data; use it only against a disposable development database.
+### Optional development seed
+
+Use a disposable, empty development database. Set `ATLAS_DB` and `SEED_OWNER_ID` in Backend/.env (the owner ID must belong to a user in that database), then run:
+
+```bash
+npm run seed --prefix Backend
+```
+
+Seeding is never run at startup. It refuses production mode, missing owners and non-empty listing collections. It does not delete existing records.
 
 ## License
 

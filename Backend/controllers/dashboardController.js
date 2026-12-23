@@ -7,9 +7,6 @@ let dashboard = async (req, res) => {
         .populate("reviews", "rating")
         .lean();
 
-    let totalReviews = 0;
-    let ratedListings = 0;
-    let ratingSum = 0;
     const myListings = ownedListings.map(({ reviews = [], ...listing }) => {
         const ratings = reviews
             .map(review => review?.rating)
@@ -19,20 +16,21 @@ let dashboard = async (req, res) => {
             ? ratings.reduce((sum, rating) => sum + rating, 0) / reviewCount
             : null;
 
-        totalReviews += reviewCount;
-        if (averageRating !== null) {
-            ratedListings++;
-            ratingSum += averageRating;
-        }
         return { ...listing, reviewCount, averageRating };
     });
+
+    const rated = myListings.filter(listing => listing.averageRating !== null);
+    const totalReviews = myListings.reduce((sum, listing) => sum + listing.reviewCount, 0);
+    const averageRating = rated.length
+        ? rated.reduce((sum, listing) => sum + listing.averageRating, 0) / rated.length
+        : null;
 
     res.json({
         stats: {
             listingCount: myListings.length,
-            averageRating: ratedListings ? ratingSum / ratedListings : null,
+            averageRating,
             totalReviews,
-            ratedListings,
+            ratedListings: rated.length,
         },
         listings: myListings,
     });

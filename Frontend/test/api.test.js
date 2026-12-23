@@ -1,52 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { api, formBody } from '../src/utils/api.js';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import api from '../src/utils/api.js';
+import { categories } from '../src/constants/categories.js';
 
-test('API client sends JSON, multipart, and native HTTP methods', async t => {
-    const responses = [
-        { listings: [] },
-        { user: { username: 'owner' } },
-        { id: 'home', message: 'Listing updated' },
-        { message: 'Not allowed' },
-    ];
+test('Axios client handles query parameters, JSON, uploads and HTTP errors', async t => {
     const requests = [];
-    t.mock.method(globalThis, 'fetch', async (url, options) => {
-        requests.push({ url, options });
-        const status = responses.length === 1 ? 403 : 200;
-        return new Response(JSON.stringify(responses.shift()), { status });
+    const server = createServer(async (req, res) => {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        requests.push({ method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString() });
+        res.setHeader('Content-Type', 'application/json');
+        if (req.method === 'DELETE') res.statusCode = 403;
+        res.end(JSON.stringify(req.method === 'DELETE' ? { message: 'Not allowed' } : { ok: true }));
     });
-    assert.deepEqual(await api('/listings?destination=Islamabad'), { listings: [] });
-    await api('/auth/login', { method: 'POST', body: { username: 'owner', password: 'test' } });
-    const body = new FormData();
-    body.append('title', 'New home');
-    assert.equal((await api('/listings/home', { method: 'PUT', body })).id, 'home');
-    await assert.rejects(api('/listings/home', { method: 'DELETE' }), { message: 'Not allowed', status: 403 });
-    assert.deepEqual(requests.map(request => request.url), [
-        '/api/listings?destination=Islamabad', '/api/auth/login', '/api/listings/home', '/api/listings/home',
-    ]);
-    assert.equal(requests[1].options.headers.get('Content-Type'), 'application/json');
-    assert.deepEqual(JSON.parse(requests[1].options.body), { username: 'owner', password: 'test' });
-    assert.equal(requests[2].options.method, 'PUT');
-    assert.equal(requests[2].options.body, body);
-    assert.equal(requests[2].options.headers.has('Content-Type'), false);
-    assert.equal(requests[3].options.method, 'DELETE');
-    assert.ok(requests.every(request => request.options.credentials === 'same-origin'));
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const baseURL = `http://127.0.0.1:${server.address().port}/api`;
+    assert.equal(api.defaults.baseURL, '/api');
+    await api.get('/listings', { baseURL, params: { destination: 'Islamabad', category: 'Homestays' } });
+    await api.post('/auth/login', { username: 'owner', password: 'test' }, { baseURL });
+    const form = new FormData();
+    form.append('title', 'New home');
+    form.append('image', new Blob(['test'], { type: 'image/jpeg' }), 'home.jpg');
+    await api.put('/listings/home', form, { baseURL });
+    await assert.rejects(api.delete('/listings/home', { baseURL }), error => {
+        assert.equal(error.response.status, 403);
+        assert.equal(error.response.data.message, 'Not allowed');
+        return true;
+    });
+    assert.match(requests[0].url, /^\/api\/listings\?destination=Islamabad&category=Homestays$/);
+    assert.match(requests[1].headers['content-type'], /application\/json/);
+    assert.deepEqual(JSON.parse(requests[1].body), { username: 'owner', password: 'test' });
+    assert.equal(requests[2].method, 'PUT');
+    assert.match(requests[2].headers['content-type'], /multipart\/form-data;.*boundary=/);
+    assert.match(requests[2].body, /name="image"; filename="home.jpg"/);
+    assert.equal(requests[3].method, 'DELETE');
 });
 
-test('unexpected non-JSON responses become errors', async t => {
-    t.mock.method(globalThis, 'fetch', async () => new Response('<html>Error</html>', { status: 500 }));
-    await assert.rejects(api('/listings'), /Something went wrong/);
-});
-
-test('formBody keeps uploads and converts ordinary forms to plain objects', t => {
-    const fields = new FormData();
-    fields.append('username', 'test user');
-    const ordinary = { enctype: 'application/x-www-form-urlencoded' };
-    const upload = { enctype: 'multipart/form-data' };
-    t.mock.method(globalThis, 'FormData', function (form) {
-        assert.ok(form === ordinary || form === upload);
-        return fields;
-    });
-    assert.deepEqual(formBody(ordinary), { username: 'test user' });
-    assert.equal(formBody(upload), fields);
+test('frontend categories match backend validation categories', () => {
+    const require = createRequire(import.meta.url);
+    const backendCategories = require('../../Backend/constants/categories.js');
+    assert.deepEqual(categories.map(category => category.name), backendCategories);
 });

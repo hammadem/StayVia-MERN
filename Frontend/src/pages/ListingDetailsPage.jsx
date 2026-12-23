@@ -1,17 +1,87 @@
-import React from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import useApi from '../hooks/useApi.js';
+import api from '../utils/api.js';
 import ErrorPage from './ErrorPage.jsx';
 import Map from '../components/Map.jsx';
 
-export default function ListingDetailsPage({ user, submitForm, pending }) {
+export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
     const { id } = useParams();
     const navigate = useNavigate();
-    const { data, error, loading, reload } = useApi('/listings/' + encodeURIComponent(id));
-    if (loading) return <p role="status" className="text-center mt-4">Loading...</p>;
-    if (error) return <ErrorPage message={error.message} />;
+    const listingPath = '/listings/' + encodeURIComponent(id);
+    const [data, setData] = useState(null);
+    const [loadError, setLoadError] = useState('');
+    const [error, setError] = useState('');
+    const [pending, setPending] = useState(false);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        setData(null);
+        setLoadError('');
+        api.get(listingPath, { signal: controller.signal })
+            .then(response => { if (!controller.signal.aborted) setData(response.data); })
+            .catch(error => {
+                if (!controller.signal.aborted) setLoadError(error.response?.data?.message || 'Unable to load listing');
+            });
+        return () => controller.abort();
+    }, [listingPath]);
+
+    async function deleteListing() {
+        if (pending) return;
+        setPending(true);
+        setError('');
+        try {
+            const { data } = await api.delete(listingPath);
+            notify(data.message);
+            navigate('/listings');
+        } catch (error) {
+            if (error.response?.status === 401) onSessionExpired();
+            else setError(error.response?.data?.message || 'Unable to delete listing');
+        } finally {
+            setPending(false);
+        }
+    }
+
+    async function addReview(event) {
+        event.preventDefault();
+        if (pending) return;
+        const form = event.currentTarget;
+        const fields = Object.fromEntries(new FormData(form));
+        setPending(true);
+        setError('');
+        try {
+            const { data } = await api.post(listingPath + '/reviews', fields);
+            form.reset();
+            notify(data.message);
+            const response = await api.get(listingPath);
+            setData(response.data);
+        } catch (error) {
+            if (error.response?.status === 401) onSessionExpired();
+            else setError(error.response?.data?.message || 'Unable to post or refresh review');
+        } finally {
+            setPending(false);
+        }
+    }
+
+    async function deleteReview(reviewId) {
+        if (pending) return;
+        setPending(true);
+        setError('');
+        try {
+            const { data } = await api.delete(listingPath + '/reviews/' + reviewId);
+            notify(data.message);
+            const response = await api.get(listingPath);
+            setData(response.data);
+        } catch (error) {
+            if (error.response?.status === 401) onSessionExpired();
+            else setError(error.response?.data?.message || 'Unable to remove or refresh review');
+        } finally {
+            setPending(false);
+        }
+    }
+
+    if (loadError) return <ErrorPage message={loadError} />;
+    if (!data) return <p role="status" className="text-center mt-4">Loading...</p>;
     const { listing, mapToken } = data;
-    const listingPath = '/listings/' + listing._id;
     const ownerName = listing.owner?.username;
     const isOwner = Boolean(user && listing.owner?._id === user._id);
     const reviews = listing.reviews || [];
@@ -19,6 +89,7 @@ export default function ListingDetailsPage({ user, submitForm, pending }) {
         <div className="row mt-4">
             <div className="col-8 offset-2">
                 <h2 className="title-heading">{listing.title}</h2>
+                {error && <p className="alert alert-danger" role="alert">{error}</p>}
             </div>
             <div className="card offset-2 col-lg-7 col-md-8 col-sm-9 col-10 listing-detail-card">
                 <img src={listing.image?.url} className="card-img-top show-img" alt={listing.title} />
@@ -41,31 +112,28 @@ export default function ListingDetailsPage({ user, submitForm, pending }) {
                         <Link to={listingPath + '/edit'} className="btn btn-dark show-btns">Edit</Link>
                     </div>
                     <div className="col-2">
-                        <form onSubmit={submitForm(listingPath, 'DELETE', () => navigate('/listings'))}>
-                            <input type="submit" className="btn btn-dark del-btn show-btns" value="DELETE" disabled={pending} />
-                        </form>
+                        <button type="button" className="btn btn-dark del-btn show-btns" onClick={deleteListing} disabled={pending}>DELETE</button>
                     </div>
                 </div>}
                 <div className="mb-3">
                     <hr />
                     {user && !isOwner && <>
                         <h4 className="mt-4 mb-3">Leave a Review</h4>
-                        <form className="needs-validation" noValidate onSubmit={submitForm(listingPath + '/reviews', 'POST', reload)}>
+                        <form onSubmit={addReview}>
                             <label className="form-label">Rating:</label>
                             <fieldset className="starability-basic">
                                 <input type="radio" id="no-rate" className="input-no-rate" name="rating" value="1" defaultChecked aria-label="No rating." />
                                 {['Terrible', 'Not good', 'Average', 'Very good', 'Amazing'].map((title, i) => {
                                     const value = i + 1;
-                                    return <React.Fragment key={value}>
+                                    return <Fragment key={value}>
                                         <input type="radio" id={'second-rate' + value} name="rating" value={value} />
                                         <label htmlFor={'second-rate' + value} title={title}>{value} {value === 1 ? 'star' : 'stars'}</label>
-                                    </React.Fragment>;
+                                    </Fragment>;
                                 })}
                             </fieldset>
                             <div className="mb-3">
                                 <label htmlFor="comment" className="form-label">comment:</label>
                                 <textarea name="comment" id="comment" cols={30} rows={5} className="form-control" required />
-                                <div className="invalid-feedback">comment should be entered</div>
                             </div>
                             <input type="submit" value="submit" className="mb-3 btn btn-outline-dark" disabled={pending} />
                         </form>
@@ -81,9 +149,7 @@ export default function ListingDetailsPage({ user, submitForm, pending }) {
                                 <p className="card-text">{review.comment}</p>
                                 <span>{Array.from({ length: 5 }, (_, i) => i < review.rating ? '★' : '☆').join(' ')}</span>
                                 {user && review.author?._id === user._id && <div className="mt-2">
-                                    <form onSubmit={submitForm(listingPath + '/reviews/' + review._id, 'DELETE', reload)}>
-                                        <input type="submit" value="remove" className="btn dark-btn" disabled={pending} />
-                                    </form>
+                                    <button type="button" className="btn dark-btn" onClick={() => deleteReview(review._id)} disabled={pending}>remove</button>
                                 </div>}
                             </div>
                         </div>)}

@@ -1,4 +1,5 @@
-const Joi = require ('joi');
+const Joi = require('joi');
+const categories = require('./constants/categories');
 
 const listingSchema = Joi.object({
     title: Joi.string().required(),
@@ -6,8 +7,7 @@ const listingSchema = Joi.object({
     price: Joi.number().min(0).required(),
     location: Joi.string().required(),
     country: Joi.string().required(),
-    category: Joi.string().valid("Homestays", "Beachfront", "Resorts", "Mountains", "City Apartments",
-        "Amazing Pools", "Farms", "Arctic", "Camping").required(),
+    category: Joi.string().valid(...categories).required(),
 }).required();
 
 const reviewSchema = Joi.object({

@@ -12,9 +12,9 @@ const { Passport } = require("passport");
 const LocalStrategy = require("passport-local");
 
 const listings = require("./routers/listings.js");
-const users = require("./routers/user.js");
+const users = require("./routers/auth.js");
 const { requireLogin } = require("./middlewares");
-const { dashboard } = require("./controllers/dashboardctrl");
+const { dashboard } = require("./controllers/dashboardController");
 
 // Export the Express app factory so the HTTP contract can be tested without a live DB.
 function createApp({ sessionStore, sessionSecret = process.env.SECRET, serveFrontend = true } = {}) {
@@ -63,6 +63,9 @@ function createApp({ sessionStore, sessionSecret = process.env.SECRET, serveFron
     }
     app.use((req, res, next) => next(new ExpressError(404, "Not found")));
     app.use((err, req, res, next) => {
+        if (err.name === "AuthenticationError") {
+            return res.status(401).json({ message: "Invalid username or password" });
+        }
         const status = err.status || err.statusCode || (err.name === "CastError" ? 404 : 500);
         if (status >= 500) console.error(err);
         res.status(status).json({ message: status >= 500 ? "Something went wrong" : err.message });
@@ -78,8 +81,7 @@ async function start() {
     console.log("connected to DB");
     const store = MongoStore.create({ mongoUrl: process.env.ATLAS_DB, touchAfter: 24 * 3600 });
     const app = createApp({ sessionStore: store });
-    // The original 14-minute keep-alive is opt-in for the new deployment.
-    if (process.env.KEEP_ALIVE_URL) require("./cron-refresher.js").job.start();
+    if (process.env.KEEP_ALIVE_URL) require("./keep-alive")(process.env.KEEP_ALIVE_URL);
     const port = process.env.PORT || 8080;
     return app.listen(port, () => console.log(`Connected at ${port}`));
 }
