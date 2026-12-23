@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Nav from './components/Nav.jsx';
 import Notice from './components/Notice.jsx';
 import Footer from './components/Footer.jsx';
@@ -16,15 +16,6 @@ import api from './utils/api.js';
 function RequireAuth({ user, children }) {
     const location = useLocation();
     return user ? children : <Navigate to="/login" state={{ returnTo: location.pathname + location.search }} replace />;
-}
-
-// Keep old search and category bookmarks working, without separate listing pages.
-function LegacyListingsRedirect() {
-    const { categoryName } = useParams();
-    const { search } = useLocation();
-    const params = new URLSearchParams(search);
-    if (categoryName) params.set('category', categoryName);
-    return <Navigate to={'/listings' + (params.size ? '?' + params : '')} replace />;
 }
 
 export default function App() {
@@ -80,8 +71,6 @@ export default function App() {
                 : <Routes>
                     <Route path="/" element={<Navigate to="/listings" replace />} />
                     <Route path="/listings" element={<ListingsPage />} />
-                    <Route path="/listings/search" element={<LegacyListingsRedirect />} />
-                    <Route path="/listings/category/:categoryName" element={<LegacyListingsRedirect />} />
                     <Route path="/listings/:id" element={<ListingDetailsPage user={user} notify={notify} onSessionExpired={onSessionExpired} />} />
                     <Route path="/listings/new" element={<RequireAuth user={user}><CreateListingPage notify={notify} onSessionExpired={onSessionExpired} /></RequireAuth>} />
                     <Route path="/listings/:id/edit" element={<RequireAuth user={user}><EditListingPage user={user} notify={notify} onSessionExpired={onSessionExpired} /></RequireAuth>} />
