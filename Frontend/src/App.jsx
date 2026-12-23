@@ -8,11 +8,12 @@ import Edit from './views/Edit.jsx';
 import Signin from './views/Signin.jsx';
 import Signup from './views/Signup.jsx';
 import ErrorView from './views/Error.jsx';
+import Dashboard from './views/Dashboard.jsx';
 import { requestPage, formOptions } from './utils/api.js';
 
 const views = {
     index: Index, show: Show, new: New, edit: Edit, signin: Signin,
-    signup: Signup, error: ErrorView,
+    signup: Signup, error: ErrorView, dashboard: Dashboard,
 };
 const errorPage = (err) => ({
     view: 'error', err: { message: err.message || 'something went wrong' }

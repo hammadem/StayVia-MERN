@@ -31,7 +31,10 @@ export default function Nav({ currUser, onSubmit }) {
                         <Link className="nav-link" to="/login"><b>login</b></Link>
                         <Link className="nav-link" to="/signup"><b>sign up</b></Link>
                     </>}
-                    {currUser && <Link className="nav-link" to="/logout"><b>logout</b></Link>}
+                    {currUser && <>
+                        <Link className="nav-link" to="/dashboard"><b>Dashboard</b></Link>
+                        <Link className="nav-link" to="/logout"><b>logout</b></Link>
+                    </>}
                 </div>
             </div>
         </nav>

@@ -39,9 +39,32 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
         reviews: [reviewId],
     };
     const review = { _id: reviewId, author: visitorId, rating: 5, comment: "Great" };
+    const dashboardListings = [
+        { _id: id, owner: ownerId, title: listing.title, image: listing.image, price: 5000, location: "Islamabad", country: "Pakistan", reviews: [{ rating: 5 }, { rating: 3 }] },
+        { _id: new mongoose.Types.ObjectId(), owner: ownerId, title: "Mountain cabin", price: 6000, reviews: [{ rating: 3 }] },
+        { _id: new mongoose.Types.ObjectId(), owner: ownerId, title: "Unrated homestay", price: 4000, reviews: [] },
+        { _id: new mongoose.Types.ObjectId(), owner: visitorId, title: "Visitor’s listing", price: 4500, reviews: [] },
+    ];
     const operations = [];
-    t.mock.method(Listing, "find", async (filter) => {
+    t.mock.method(Listing, "find", (filter) => {
         operations.push({ find: filter });
+        if (filter.owner) {
+            return {
+                select(fields) {
+                    assert.equal(fields, "title image.url price location country reviews");
+                    return this;
+                },
+                populate(path, fields) {
+                    assert.equal(path, "reviews");
+                    assert.equal(fields, "rating");
+                    return this;
+                },
+                async lean() {
+                    return dashboardListings.filter(l => String(l.owner) === String(filter.owner))
+                        .map(({ owner, ...listing }) => listing);
+                },
+            };
+        }
         if (filter.$or) {
             const matches = filter.$or.some(condition => Object.entries(condition).every(([field, value]) => {
                 if (value.$regex !== undefined) return new RegExp(value.$regex, value.$options).test(listing[field]);
@@ -184,6 +207,10 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     assert.equal(r.data.mapToken, process.env.MAP_TOKEN);
     assert.ok(operations.some(op => op.populate?.[1] === "username"));
 
+    r = await api("/api/dashboard");
+    assert.deepEqual(r, { status: 401, data: { redirectTo: "/login" } });
+    // Opening another protected page updates the existing post-login redirect.
+    await api("/api/login");
     r = await api("/api/listings/new");
     assert.deepEqual(r, { status: 401, data: { redirectTo: "/login" } });
     r = await api("/api/login");
@@ -199,6 +226,17 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     assert.equal(r.data.view, "new");
     assert.equal(r.data.currUser.username, "owner");
     assert.deepEqual(r.data.success, ["Welcome Back !"]);
+
+    r = await api("/api/dashboard?owner=" + visitorId);
+    assert.equal(r.status, 200);
+    assert.equal(r.data.view, "dashboard");
+    assert.equal(r.data.currUser.username, "owner");
+    assert.deepEqual(r.data.stats, { listingCount: 3, averageRating: 3.5, totalReviews: 3, ratedListings: 2 });
+    assert.ok(operations.some(op => op.find?.owner?.equals(ownerId)));
+    assert.deepEqual(r.data.myListings.map(l => l.title), [listing.title, "Mountain cabin", "Unrated homestay"]);
+    assert.deepEqual(r.data.myListings.map(l => l.averageRating), [4, 3, null]);
+    assert.deepEqual(r.data.myListings.map(l => l.reviewCount), [2, 1, 0]);
+    assert.ok(r.data.myListings.every(l => !Object.hasOwn(l, "reviews")));
 
     r = await api("/api/listings", listingForm());
     assert.equal(r.status, 201);
@@ -231,6 +269,10 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     r = await api("/api/login", post({ username: "visitor", password: "test-password" }));
     assert.equal(r.data.redirectTo, "/listings");
     await api("/api/listings");
+    r = await api("/api/dashboard");
+    assert.equal(r.data.myListings.length, 1);
+    assert.equal(r.data.myListings[0].title, "Visitor’s listing");
+    assert.deepEqual(r.data.stats, { listingCount: 1, averageRating: null, totalReviews: 0, ratedListings: 0 });
     r = await api("/api/listings/" + id + "/edit");
     assert.equal(r.status, 403);
     assert.equal(r.data.redirectTo, "/listings/" + id);
@@ -256,6 +298,10 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     r = await api("/api/listings");
     assert.equal(r.data.currUser.username, "newuser");
     assert.deepEqual(r.data.success, ["Welcome to StayVia !"]);
+
+    r = await api("/api/dashboard");
+    assert.deepEqual(r.data.stats, { listingCount: 0, averageRating: null, totalReviews: 0, ratedListings: 0 });
+    assert.deepEqual(r.data.myListings, []);
 
     r = await api("/api/no-such-page");
     assert.equal(r.status, 404);

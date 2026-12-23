@@ -546,3 +546,72 @@ body {
     flex-direction: column;
     min-height: 100vh;
 }
+
+/* Logged-in listing dashboard, using the existing StayVia palette. */
+.dashboard-page {
+    max-width: 1100px;
+    font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+.dashboard-page .dashboard-stat {
+    background: #fff;
+}
+
+.dashboard-page .dashboard-star {
+    color: #FF385C;
+}
+
+.dashboard-page .dashboard-value {
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    font-weight: 600;
+}
+
+.dashboard-page .dashboard-scale {
+    font-size: 0.9rem;
+    font-weight: 400;
+}
+
+.dashboard-page .dashboard-tabs .nav-link.active {
+    color: #FF385C !important;
+    border: none;
+    border-bottom: 2px solid #FF385C;
+    font-weight: 600;
+}
+
+.dashboard-page #my-listings {
+    scroll-margin-top: 6rem;
+}
+
+.dashboard-page .dashboard-empty-icon {
+    font-size: 2rem;
+    color: #FF385C;
+}
+
+.dashboard-page .dashboard-listing {
+    width: 15rem;
+    max-width: 100%;
+}
+
+.dashboard-page .dashboard-card-link {
+    position: relative;
+}
+
+.dashboard-page .dashboard-listing-location,
+.dashboard-page .dashboard-listing-rating {
+    font-size: 0.8rem;
+}
+
+.dashboard-page .dashboard-card-actions {
+    margin-left: 0.6rem;
+    margin-top: 0.25rem;
+}
+
+@media (max-width: 575px) {
+    .dashboard-page .dashboard-listing {
+        width: 50%;
+    }
+
+    .dashboard-page .dashboard-listing .main-img {
+        height: 10rem;
+    }
+}

@@ -20,6 +20,7 @@ StayVia-MERN/
 │   │   │   ├── Edit.jsx
 │   │   │   ├── Signin.jsx
 │   │   │   ├── Signup.jsx
+│   │   │   ├── Dashboard.jsx
 │   │   │   └── Error.jsx
 │   │   ├── utils/api.js
 │   │   ├── App.jsx
@@ -114,6 +115,9 @@ The Express controllers still use the same route paths and database queries. Eac
 | /signup | GET / POST | signup / redirectTo |
 | /login | GET / POST | signin / redirectTo |
 | /logout | GET | redirectTo |
+| /dashboard | GET (authenticated) | dashboard: stats, myListings |
+
+The logged-in Dashboard displays the user's listing count, portfolio average star rating (the mean of rated listings' individual averages), and their own listings with review counts and links to view or edit them. Unrated listings display “No reviews yet” and are excluded from the average; no database migration is needed.
 
 React calls these routes with an /api prefix, leaving the browser page URLs unchanged. For example, the visible page /listings/123 uses GET /api/listings/123. When Express is run without a built frontend, the original unprefixed backend URLs are also available. Method-override form actions such as POST /listings/:id?_method=PUT remain supported.
 

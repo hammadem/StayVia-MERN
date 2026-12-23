@@ -1,8 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const wrapAsync = require("../utils/wrapAsync");
-const { redirectURL } = require("../middlewares");
+const { redirectURL, isloggedin } = require("../middlewares");
 const { signUpRender, createUser, loginRender, loginUser, logoutUser } = require("../controllers/userctrl");
+const { dashboard } = require("../controllers/dashboardctrl");
 
 router.route("/signup").get(signUpRender).post(wrapAsync(createUser));
 router.route("/login").get(loginRender).post(redirectURL, (req, res, next) => {
@@ -16,4 +17,5 @@ router.route("/login").get(loginRender).post(redirectURL, (req, res, next) => {
     })(req, res, next);
 });
 router.get("/logout", logoutUser);
+router.get("/dashboard", isloggedin, wrapAsync(dashboard));
 module.exports = router;
