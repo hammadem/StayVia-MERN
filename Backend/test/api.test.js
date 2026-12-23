@@ -14,7 +14,10 @@ require(geocodingPath);
 const geometry = { type: "Point", coordinates: [73.05, 33.69] };
 require.cache[geocodingPath].exports = () => ({
     forwardGeocode: ({ query }) => ({
-        send: async () => ({ body: { features: query === "none" ? [] : [{ geometry }] } })
+        send: async () => {
+            if (query === "stayvia") throw new Error("Mock Mapbox outage");
+            return { body: { features: ["Islamabad", "Capital Area"].includes(query) ? [{ geometry }] : [] } };
+        }
     })
 });
 process.env.MAP_TOKEN = "pk.test.token";
@@ -30,7 +33,7 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     const visitor = { _id: visitorId, username: "visitor", email: "visitor@example.test" };
     const users = { owner, visitor };
     const listing = {
-        _id: id, title: "StayVia test home", description: "A test home", price: 5000,
+        _id: id, title: "StayVia test home (Suite 2)", description: "A test home", price: 5000,
         country: "Pakistan", location: "Islamabad", category: "Homestays",
         geometry, owner: ownerId, image: { url: "https://example.test/home.png", filename: "Default" },
         reviews: [reviewId],
@@ -39,6 +42,13 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     const operations = [];
     t.mock.method(Listing, "find", async (filter) => {
         operations.push({ find: filter });
+        if (filter.$or) {
+            const matches = filter.$or.some(condition => Object.entries(condition).every(([field, value]) => {
+                if (value.$regex !== undefined) return new RegExp(value.$regex, value.$options).test(listing[field]);
+                return JSON.stringify(listing[field]) === JSON.stringify(value);
+            }));
+            return matches ? [listing] : [];
+        }
         return filter.category === "Arctic" ? [] : [listing];
     });
     t.mock.method(Listing, "findById", (requested) => {
@@ -133,7 +143,36 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     r = await api("/api/listings/search", post({ destination: "Islamabad" }));
     assert.equal(r.data.view, "index");
     assert.equal(r.data.listPresent.length, 1);
-    assert.deepEqual(operations.at(-1).find, { $or: [{ geometry }] });
+    assert.ok(operations.at(-1).find.$or.some(condition => condition.geometry));
+    // Geometry-only destination match remains supported.
+    r = await api("/api/listings/search", post({ destination: "Capital Area" }));
+    assert.equal(r.data.listPresent[0].title, listing.title);
+    // Full and partial accommodation names match case-insensitively; punctuation is literal.
+    for (const destination of [listing.title, "  TEST HOME  ", "SUITE 2)", "pakistan", "stayvia"]) {
+        r = await api("/api/listings/search", post({ destination }));
+        assert.equal(r.status, 200);
+        assert.equal(r.data.view, "index");
+        assert.equal(r.data.listPresent.length, 1);
+        assert.equal(r.data.listPresent[0].title, listing.title);
+    }
+    // Accommodation names work without a Mapbox credential as well.
+    const mapToken = process.env.MAP_TOKEN;
+    try {
+        delete process.env.MAP_TOKEN;
+        r = await api("/api/listings/search", post({ destination: "test home" }));
+        assert.equal(r.data.listPresent[0].title, listing.title);
+        assert.equal(operations.at(-1).find.$or.length, 3);
+    } finally {
+        process.env.MAP_TOKEN = mapToken;
+    }
+    r = await api("/api/listings/search", post({ destination: ".*" }));
+    assert.equal(r.data.redirectTo, "/listings");
+    assert.equal(operations.at(-1).find.$or[0].title.$regex, "\\.\\*");
+    await api("/api/listings");
+    r = await api("/api/listings/search", post({ destination: "   " }));
+    assert.equal(r.status, 400);
+    r = await api("/api/listings/search", post({ destination: "x".repeat(201) }));
+    assert.equal(r.status, 400);
     r = await api("/api/listings/search", post({ destination: "none" }));
     assert.equal(r.data.redirectTo, "/listings");
     await api("/api/listings");

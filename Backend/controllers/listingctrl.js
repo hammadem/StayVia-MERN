@@ -74,14 +74,36 @@ let categoryFilter = async (req, res) => {
 };
 let searchListings = async (req, res) => {
     const { destination } = req.body;
-    if (typeof destination !== "string" || !destination.trim()) throw new ExpressError(400, "Enter a destination");
-    const response = await geocoding().forwardGeocode({ query: destination, limit: 3 }).send();
-    const coordinatesGeo = (response.body.features || []).map(feature => feature.geometry);
-    const listPresent = coordinatesGeo.length
-        ? await Listing.find({ $or: coordinatesGeo.map(geometry => ({ geometry })) })
-        : [];
+    if (typeof destination !== "string" || !destination.trim()) throw new ExpressError(400, "Enter an accommodation name or destination");
+    const query = destination.trim();
+    if (query.length > 200) throw new ExpressError(400, "Search must be 200 characters or fewer");
+
+    // Treat the search as literal text, not as a user-supplied regular expression.
+    const keyword = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const textMatch = { $regex: keyword, $options: "i" };
+    const filters = [
+        { title: textMatch },
+        { location: textMatch },
+        { country: textMatch },
+    ];
+
+    // Retain the original destination geocoding search. A missing or failing
+    // Mapbox service must not prevent accommodation-name or text-location matches.
+    if (process.env.MAP_TOKEN) {
+        try {
+            const response = await geocoding().forwardGeocode({ query, limit: 3 }).send();
+            for (const feature of response.body.features || []) {
+                if (feature.geometry) filters.push({ geometry: feature.geometry });
+            }
+        } catch {
+            console.warn("Mapbox destination search unavailable; using listing text search.");
+        }
+    }
+
+    // One OR query returns matching listings once, even if several fields match.
+    const listPresent = await Listing.find({ $or: filters });
     if (listPresent.length === 0) {
-        req.flash("error", "Sorry, we couldn’t find any listings for this destination. Try another location or broaden your search.");
+        req.flash("error", "Sorry, we couldn’t find any matching listings. Try another accommodation name or destination.");
         return res.navigate("/listings");
     }
     res.page("index", { listPresent });

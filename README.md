@@ -102,7 +102,7 @@ The Express controllers still use the same route paths and database queries. Eac
 |---|---|---|
 | /listings | GET | index: listPresent |
 | /listings/category/:categoryName | GET | index: listPresent |
-| /listings/search | POST | index: listPresent (or redirectTo) |
+| /listings/search | POST | index: listPresent (matches accommodation title, location, country, or geocoded destination; otherwise redirectTo) |
 | /listings/new | GET | new |
 | /listings | POST (multipart) | redirectTo |
 | /listings/:id | GET | show: listingDet, mapToken |

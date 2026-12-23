@@ -21,7 +21,7 @@ export default function Nav({ currUser, onSubmit }) {
                 </div>
                 <div className="navbar-nav ms-auto">
                     <form className="d-flex" method="POST" action="/listings/search" role="search" onSubmit={onSubmit}>
-                        <input className="form-control me-2 search-bar" type="search" name="destination" minLength={1} placeholder="Your destination ?" />
+                        <input className="form-control me-2 search-bar" type="search" name="destination" minLength={1} maxLength={200} placeholder="Name or destination" aria-label="Search by accommodation name or destination" />
                         <button className="btn search-btn" type="submit">Search<i className="fa-solid fa-magnifying-glass-location search-icon" style={{ color: '#ffffff' }}></i></button>
                     </form>
                 </div>
