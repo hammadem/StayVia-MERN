@@ -113,7 +113,7 @@ For example, the URL `/listings/123` renders ListingDetailsPage, which calls `GE
 
 Listing upload fields are `title`, `description`, `price`, `location`, `country`, `category`, and optional `image`. Errors return a standard HTTP status (400, 401, 403, 404 or 500) and a JSON object with a `message` field. There are no page-render responses or unprefixed API routes.
 
-Search and categories use one browser route, such as `/listings?destination=Islamabad&category=Homestays`, backed by the same collection endpoint. Old search and category bookmarks redirect to this route. Search still supports accommodation names, destinations, countries and geocoded destinations. No-match results display an empty state.
+Search and categories use one browser route, such as `/listings?destination=Islamabad&category=Homestays`, backed by the same collection endpoint. Search still supports accommodation names, destinations, countries and geocoded destinations. No-match results display an empty state.
 
 The dashboard displays a user's listing count, portfolio average star rating (the mean of rated listings' individual averages), and their own listings with review counts and links to view or edit them. Unrated listings are excluded from the average.
 
