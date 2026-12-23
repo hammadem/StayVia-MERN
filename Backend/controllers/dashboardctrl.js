@@ -27,14 +27,14 @@ let dashboard = async (req, res) => {
         return { ...listing, reviewCount, averageRating };
     });
 
-    res.page("dashboard", {
+    res.json({
         stats: {
             listingCount: myListings.length,
             averageRating: ratedListings ? ratingSum / ratedListings : null,
             totalReviews,
             ratedListings,
         },
-        myListings,
+        listings: myListings,
     });
 };
 

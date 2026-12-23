@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import useApi from '../hooks/useApi.js';
+import ErrorPage from './ErrorPage.jsx';
 
 const filters = [
     ['Homestays', 'fa-solid fa-house'],
@@ -13,7 +15,14 @@ const filters = [
     ['Camping', 'fa-solid fa-campground'],
 ];
 
-export default function ListingsPage({ listPresent: listings = [] }) {
+export default function ListingsPage() {
+    const { categoryName } = useParams();
+    const [searchParams] = useSearchParams();
+    const query = new URLSearchParams();
+    if (searchParams.has('destination')) query.set('destination', searchParams.get('destination'));
+    if (categoryName) query.set('category', categoryName);
+    const { data, loading, error } = useApi('/listings' + (query.size ? '?' + query : ''));
+    const listings = data?.listings || [];
     const [showTax, setShowTax] = useState(false);
     const [overflow, setOverflow] = useState(false);
     const filterRef = useRef(null);
@@ -52,6 +61,9 @@ export default function ListingsPage({ listPresent: listings = [] }) {
                     </div>
                 </div>
             </div>
+            {loading ? <p role="status" className="text-center mt-4">Loading...</p>
+                : error ? <ErrorPage message={error.message} />
+                : !listings.length && <p className="text-center mt-4">No matching listings found. Try another name, destination or category.</p>}
             <div className="row row-cols-lg-6 row-cols-1 flex-wrap justify-content-center">
                 {listings.map(listing => <div className="card col mt-3" style={{ width: '15rem' }} key={listing._id}>
                     <Link className="link-card" to={'/listings/' + listing._id}>

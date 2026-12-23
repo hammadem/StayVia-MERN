@@ -3,62 +3,43 @@ const Review = require("./models/Review");
 const { reviewSchema, listingSchema } = require("./schema");
 const ExpressError = require("./utils/ExpressError");
 
-const clientPath = (path) => path.replace(/^\/api(?=\/|$)/, "") || "/";
-
-let isloggedin = (req, res, next) => {
-    if (!req.isAuthenticated()) {
-        // After login, return to a page rather than replaying a write request.
-        req.session.returnTo = req.method === "GET"
-            ? clientPath(req.originalUrl)
-            : req.params.id ? "/listings/" + encodeURIComponent(req.params.id) : "/listings";
-        req.flash("error", "you must be logged in to perform this action");
-        return res.navigate("/login", 401);
-    }
+function requireLogin(req, res, next) {
+    if (!req.isAuthenticated()) throw new ExpressError(401, "You must be logged in");
     next();
-};
+}
 
-let redirectURL = (req, res, next) => {
-    res.locals.returnTo = req.session.returnTo;
+async function requireOwner(req, res, next) {
+    const listing = await Listing.findById(req.params.id);
+    if (!listing) throw new ExpressError(404, "The listing you requested does not exist");
+    if (!listing.owner?.equals(req.user._id)) throw new ExpressError(403, "You're not the owner of this listing");
+    req.listing = listing;
     next();
-};
+}
 
-let isOwner = async (req, res, next) => {
-    const { id } = req.params;
-    const listingFound = await Listing.findById(id);
-    if (!listingFound) throw new ExpressError(404, "The listing you requested does not exist");
-    if (!listingFound.owner || !listingFound.owner.equals(req.user._id)) {
-        req.flash("error", "you're not the owner of this Listing");
-        return res.navigate(`/listings/${id}`, 403);
-    }
-    req.listing = listingFound;
-    next();
-};
+async function requireReviewAuthor(req, res, next) {
+    const { id, reviewId } = req.params;
+    const review = await Review.findById(reviewId);
+    if (!review) throw new ExpressError(404, "The review you requested does not exist");
+    if (!review.author?.equals(req.user._id)) throw new ExpressError(403, "You're not the author of this review");
 
-let validateReview = (req, res, next) => {
-    const { error } = reviewSchema.validate(req.body);
-    if (error || !req.body?.review) throw new ExpressError(400, error ? error.details.map(el => el.message).join(",") : "send valid & complete data");
-    next();
-};
-
-let validateSchema = (req, res, next) => {
-    const { error } = listingSchema.validate(req.body);
-    if (error || !req.body?.listing) throw new ExpressError(400, error ? error.details.map(el => el.message).join(",") : "send valid & complete data");
-    next();
-};
-
-let isAuthor = async (req, res, next) => {
-    const { reviewId, id } = req.params;
-    const reviewFound = await Review.findById(reviewId);
-    if (!reviewFound) throw new ExpressError(404, "The review you requested does not exist");
-    if (!reviewFound.author || !reviewFound.author.equals(req.user._id)) {
-        req.flash("error", "you're not the author of this Review");
-        return res.navigate(`/listings/${id}`, 403);
-    }
     const listing = await Listing.findById(id);
     if (!listing || !listing.reviews.some(review => review.equals(reviewId))) {
         throw new ExpressError(404, "The review does not belong to this listing");
     }
     next();
-};
+}
 
-module.exports = { isloggedin, redirectURL, isOwner, validateReview, validateSchema, isAuthor };
+function validate(schema) {
+    return (req, res, next) => {
+        const { error, value } = schema.validate(req.body, { abortEarly: false });
+        if (error) throw new ExpressError(400, [...new Set(error.details.map(detail => detail.message))].join(" "));
+        req.body = value;
+        next();
+    };
+}
+
+module.exports = {
+    requireLogin, requireOwner, requireReviewAuthor, validate,
+    validateListing: validate(listingSchema),
+    validateReview: validate(reviewSchema),
+};

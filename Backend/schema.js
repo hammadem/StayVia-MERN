@@ -1,24 +1,19 @@
 const Joi = require ('joi');
 
-const listingSchema = Joi.object ({
-    listing: {
-        title: Joi.string().required(),
-        description: Joi.string().required(),
-        image: Joi.allow("",null),
-        price: Joi.number().min(0).required(),
-        location: Joi.string().required(),
-        country:  Joi.string().required(),
-        category:  Joi.string().min(1).required(),
-    }
-});
+const listingSchema = Joi.object({
+    title: Joi.string().required(),
+    description: Joi.string().required(),
+    price: Joi.number().min(0).required(),
+    location: Joi.string().required(),
+    country: Joi.string().required(),
+    category: Joi.string().valid("Homestays", "Beachfront", "Resorts", "Mountains", "City Apartments",
+        "Amazing Pools", "Farms", "Arctic", "Camping").required(),
+}).required();
 
-const reviewSchema = Joi.object ({
-    review: {
-        comment: Joi.string().required(),
-        rating: Joi.number().min(1).max(5).required(),
-        datePosted: Joi.allow("",null),
-    }
-});
+const reviewSchema = Joi.object({
+    comment: Joi.string().required(),
+    rating: Joi.number().integer().min(1).max(5).required(),
+}).required();
 
 const emailMessage = "Enter a valid email address.";
 const passwordMessage = "Password must be at least 8 characters and include a lowercase letter, an uppercase letter, a number, and a special character.";

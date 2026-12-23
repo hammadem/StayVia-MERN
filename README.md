@@ -1,6 +1,6 @@
 # StayVia — MERN
 
-StayVia is a full-stack accommodation listing and review application. This repository migrates the original StayVia EJS frontend to React while retaining the original layouts, Bootstrap and Font Awesome assets, styles, routes, MongoDB models, Passport sessions, Cloudinary uploads, Mapbox geocoding, Joi validation, and listing/review features.
+StayVia is a MERN accommodation listing and review application. A React single-page application owns navigation, UI, forms and session state. An Express JSON API handles authentication, listings, reviews and dashboard data using MongoDB, Passport sessions, Cloudinary uploads, Mapbox geocoding and Joi validation.
 
 The [original StayVia project](https://github.com/hammadem/StayVia) and its existing deployment are unchanged.
 
@@ -11,8 +11,9 @@ StayVia-MERN/
 ├── Frontend/
 │   ├── public/css/                # Original CSS and rating styles
 │   ├── src/
-│   │   ├── views/
-│   │   │   ├── components/        # Nav, Flash, Footer, Map, ListingFields
+│   │   ├── components/            # Nav, Notice, Footer, Map, ListingFields
+│   │   ├── hooks/useApi.js         # Resource loading and refetching
+│   │   ├── pages/                  # React Router page components
 │   │   │   ├── ListingsPage.jsx
 │   │   │   ├── ListingDetailsPage.jsx
 │   │   │   ├── CreateListingPage.jsx
@@ -83,46 +84,40 @@ Open http://localhost:5173/listings. The Vite proxy forwards /api requests to Ex
 
 ## Frontend and backend integration
 
-React uses the current browser URL to fetch a JSON page from the Express API. The API retains the existing page response format. For example, GET /api/listings returns:
+React Router in `Frontend/src/App.jsx` defines the browser routes. Each page loads the resources it needs using `useApi` and the shared fetch client in `utils/api.js`. React also manages the signed-in user, protected routes, notifications, form validation and navigation after actions. The backend never selects a React component or returns a browser redirect.
+
+For example, the URL `/listings/123` renders ListingDetailsPage, which calls `GET /api/listings/123`. A collection request returns:
 
 ```json
 {
-  "view": "index",
-  "listPresent": [],
-  "success": [],
-  "error": [],
-  "currUser": null,
-  "reqPath": "/listings"
+  "listings": []
 }
 ```
 
-`App.jsx` selects the corresponding React view and spreads the server response into its props. It renders the shared navigation, flash messages, and footer directly. Each form declares its API endpoint and HTTP method using `submitForm`, which handles browser validation, form encoding, and redirects. `utils/api.js` is the single place where API requests are sent.
-
-| Route | HTTP method | JSON view / response |
+| API endpoint | Method | Request / response |
 |---|---|---|
-| /listings | GET | index: listPresent |
-| /listings/category/:categoryName | GET | index: listPresent |
-| /listings/search?destination=Islamabad | GET | index: listPresent (matches accommodation title, location, country, or geocoded destination; otherwise redirectTo) |
-| /listings/new | GET | new |
-| /listings | POST (multipart) | redirectTo |
-| /listings/:id | GET | show: listingDet, mapToken |
-| /listings/:id/edit | GET | edit: listing, originalURl, categories |
-| /listings/:id | PUT (multipart) | redirectTo |
-| /listings/:id | DELETE | redirectTo |
-| /listings/:id/review | POST | redirectTo |
-| /listings/:id/reviews/:reviewId | DELETE | redirectTo |
-| /signup | GET / POST | signup / redirectTo |
-| /login | GET / POST | signin / redirectTo |
-| /logout | GET | redirectTo |
-| /dashboard | GET (authenticated) | dashboard: stats, myListings |
+| /api/auth/session | GET | Current user or null |
+| /api/auth/signup | POST | JSON username, email, password → user and message |
+| /api/auth/login | POST | JSON username, password → user and message |
+| /api/auth/logout | POST | Message |
+| /api/listings | GET | Optional category and destination query parameters → listings |
+| /api/listings/:id | GET | Listing with reviews, owner and public map token |
+| /api/listings | POST | Multipart listing fields and optional image → id and message |
+| /api/listings/:id | PUT | Multipart listing fields and optional image → id and message |
+| /api/listings/:id | DELETE | Message |
+| /api/listings/:id/reviews | POST | JSON comment and rating → id and message |
+| /api/listings/:id/reviews/:reviewId | DELETE | Message |
+| /api/dashboard | GET | Signed-in user's stats and listings |
 
-The logged-in Dashboard displays the user's listing count, portfolio average star rating (the mean of rated listings' individual averages), and their own listings with review counts and links to view or edit them. Unrated listings display “No reviews yet” and are excluded from the average; no database migration is needed.
+Listing upload fields are `title`, `description`, `price`, `location`, `country`, `category`, and optional `image`. Errors return a standard HTTP status (400, 401, 403, 404 or 500) and a JSON object with a `message` field. There are no page-render responses or unprefixed API routes.
 
-New registrations require a valid email address format and a password with at least 8 characters, including lowercase, uppercase, a number, and a special character. The form and backend both enforce these rules; the email check does not verify mailbox ownership. Existing users can still sign in with their existing passwords.
+Search uses the collection endpoint and supports accommodation names, destinations, countries and geocoded destinations. Category filtering also uses the collection endpoint. Existing browser URLs for listing details, creation, editing, search and categories remain React Router routes. No-match results display an empty state.
 
-React calls these routes with an /api prefix, leaving the browser page URLs unchanged. For example, the visible page /listings/123 uses GET /api/listings/123. When Express is run without a built frontend, the original unprefixed backend URLs are also available. Search is a normal GET with a query parameter, so results can be refreshed, bookmarked, and revisited using browser history. React sends native PUT and DELETE requests for updates and removals. The old POST search and method-override routes remain supported for existing clients.
+The dashboard displays a user's listing count, portfolio average star rating (the mean of rated listings' individual averages), and their own listings with review counts and links to view or edit them. Unrated listings are excluded from the average.
 
-Former res.redirect calls now send `{ "redirectTo": "/listings" }`. React navigates there and the following page request consumes the original session flash messages. Error pages receive `err: { status, message }` as a prop.
+New registrations require a valid email address and a password of at least 8 characters, including lowercase, uppercase, a number, and a special character. Validation runs both in React and on the server. Existing users can still sign in with their existing passwords.
+
+Passport and MongoDB-backed cookie sessions are retained. No database migration is required. API clients must use the new data endpoints, flat fields, JSON requests for non-file forms, and native HTTP methods.
 
 ## Production build
 
@@ -140,7 +135,7 @@ Express serves Frontend/dist at the original page URLs and the JSON API under /a
 npm test
 ```
 
-The backend tests exercise the JSON page contract and routes with mocked database models/sessions rather than using real service credentials. Frontend tests cover API requests, redirects, errors, and form encoding. Full integration with MongoDB, Cloudinary and Mapbox requires your own configured services.
+Backend tests exercise REST endpoints, session authentication, validation, access controls, and listing/review operations with mocked database models and services. Frontend tests cover the JSON API client, HTTP errors, and multipart encoding. Full integration with MongoDB, Cloudinary and Mapbox requires your own configured services.
 
 The existing seed script in Backend/init is intentionally not run by startup. It deletes existing listings before inserting seed data; use it only against a disposable development database.
 

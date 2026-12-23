@@ -24,7 +24,7 @@ process.env.MAP_TOKEN = "pk.test.token";
 
 const { createApp } = require("../app");
 
-test("StayVia JSON pages, flash/session behavior and existing route methods", async (t) => {
+test("StayVia resource API, session auth, validation and listing/review operations", async (t) => {
     const id = new mongoose.Types.ObjectId();
     const reviewId = new mongoose.Types.ObjectId();
     const ownerId = new mongoose.Types.ObjectId();
@@ -65,6 +65,7 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
                 },
             };
         }
+        if (filter.category && filter.category !== listing.category) return [];
         if (filter.$or) {
             const matches = filter.$or.some(condition => Object.entries(condition).every(([field, value]) => {
                 if (value.$regex !== undefined) return new RegExp(value.$regex, value.$options).test(listing[field]);
@@ -108,7 +109,7 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
         operations.push({ createdReview: this.toObject() });
         return this;
     });
-    t.mock.method(Review, "findById", async () => review);
+    t.mock.method(Review, "findById", async requested => String(requested) === String(reviewId) ? review : null);
     t.mock.method(Review, "findByIdAndDelete", async (requested) => {
         operations.push({ deletedReview: requested });
         return review;
@@ -126,6 +127,13 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
         return user;
     });
 
+    const { storage } = require("../Cloud_Config");
+    t.mock.method(storage, "_handleFile", (req, file, callback) => {
+        assert.equal(file.fieldname, "image");
+        file.stream.resume();
+        callback(null, { path: "https://example.test/upload.jpg", filename: "mock-upload" });
+    });
+
     const app = createApp({ sessionSecret: "temporary-test-secret", serveFrontend: false });
     const server = app.listen(0, "127.0.0.1");
     await new Promise(resolve => server.once("listening", resolve));
@@ -138,210 +146,170 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
         const res = await fetch(base + path, { ...options, headers });
         const setCookie = res.headers.get("set-cookie");
         if (setCookie) cookie = setCookie.split(";")[0];
-        return { status: res.status, data: await res.json() };
+        const data = await res.json();
+        for (const key of ["view", "redirectTo", "reqPath", "currUser", "success", "error"]) {
+            assert.ok(!Object.hasOwn(data, key), "API must not return page-specific metadata: " + key);
+        }
+        return { status: res.status, data };
     }
-    const post = (fields) => ({ method: "POST", body: new URLSearchParams(fields) });
-    function listingForm(method = "POST") {
+    const post = fields => ({
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields),
+    });
+    function listingForm(method = "POST", withImage = false) {
         const form = new FormData();
         for (const [key, value] of Object.entries({
             title: "New home", description: "Beautiful home", price: "6500",
             country: "Pakistan", location: "Islamabad", category: "Homestays"
-        })) form.append(`listing[${key}]`, value);
+        })) form.append(key, value);
+        if (withImage) form.append("image", new Blob(["test-image"], { type: "image/jpeg" }), "home.jpg");
         return { method, body: form };
     }
+    const search = destination => api("/api/listings?" + new URLSearchParams({ destination }));
+    const listingPath = "/api/listings/" + id;
+    const reviewsPath = listingPath + "/reviews";
 
+    // Browsing routes return resources, independent of the user's session.
     let r = await api("/api/listings");
     assert.equal(r.status, 200);
-    assert.equal(r.data.view, "index");
-    assert.equal(r.data.listPresent[0].title, listing.title);
-    assert.equal(r.data.currUser, null);
-    assert.deepEqual(r.data.success, []);
-    assert.equal((await api("/listings")).data.view, "index");
+    assert.deepEqual(Object.keys(r.data), ["listings"]);
+    assert.equal(r.data.listings[0].title, listing.title);
+    assert.deepEqual((await api("/api/auth/session")).data, { user: null });
+    assert.equal((await api("/listings")).status, 404); // Not an API route.
 
-    r = await api("/api/listings/category/Homestays");
-    assert.equal(r.data.listPresent.length, 1);
-    r = await api("/api/listings/category/Arctic");
-    assert.equal(r.data.redirectTo, "/listings");
-    assert.deepEqual((await api("/api/listings")).data.error, ["No Listing in this Category"]);
+    assert.equal((await api("/api/listings?category=Homestays")).data.listings.length, 1);
+    assert.deepEqual((await api("/api/listings?category=Arctic")).data.listings, []);
+    assert.deepEqual((await api("/api/listings?category=Arctic&destination=Islamabad")).data.listings, []);
+    assert.equal((await api("/api/listings?category=Homestays&destination=Islamabad")).data.listings.length, 1);
 
-    // The React navbar now uses a bookmarkable URL; the legacy POST remains supported.
-    r = await api("/api/listings/search?" + new URLSearchParams({ destination: "Islamabad" }));
-    assert.equal(r.data.view, "index");
-    assert.equal(r.data.listPresent[0].title, listing.title);
-    assert.equal((await api("/api/listings/search")).data.redirectTo, "/listings");
-    assert.equal((await api("/api/listings/search?destination=%20")).status, 400);
-    r = await api("/api/listings/search", post({ destination: "Islamabad" }));
-    assert.equal(r.data.view, "index");
-    assert.equal(r.data.listPresent.length, 1);
+    r = await search("Islamabad");
+    assert.equal(r.data.listings[0].title, listing.title);
     assert.ok(operations.at(-1).find.$or.some(condition => condition.geometry));
-    // Geometry-only destination match remains supported.
-    r = await api("/api/listings/search", post({ destination: "Capital Area" }));
-    assert.equal(r.data.listPresent[0].title, listing.title);
-    // Full and partial accommodation names match case-insensitively; punctuation is literal.
+    assert.equal((await search("Capital Area")).data.listings[0].title, listing.title);
     for (const destination of [listing.title, "  TEST HOME  ", "SUITE 2)", "pakistan", "stayvia"]) {
-        r = await api("/api/listings/search", post({ destination }));
+        r = await search(destination);
         assert.equal(r.status, 200);
-        assert.equal(r.data.view, "index");
-        assert.equal(r.data.listPresent.length, 1);
-        assert.equal(r.data.listPresent[0].title, listing.title);
+        assert.equal(r.data.listings.length, 1);
+        assert.equal(r.data.listings[0].title, listing.title);
     }
-    // Accommodation names work without a Mapbox credential as well.
     const mapToken = process.env.MAP_TOKEN;
     try {
         delete process.env.MAP_TOKEN;
-        r = await api("/api/listings/search", post({ destination: "test home" }));
-        assert.equal(r.data.listPresent[0].title, listing.title);
+        assert.equal((await search("test home")).data.listings[0].title, listing.title);
         assert.equal(operations.at(-1).find.$or.length, 3);
     } finally {
         process.env.MAP_TOKEN = mapToken;
     }
-    r = await api("/api/listings/search", post({ destination: ".*" }));
-    assert.equal(r.data.redirectTo, "/listings");
+    assert.deepEqual((await search(".*")).data.listings, []);
     assert.equal(operations.at(-1).find.$or[0].title.$regex, "\\.\\*");
-    await api("/api/listings");
-    r = await api("/api/listings/search", post({ destination: "   " }));
-    assert.equal(r.status, 400);
-    r = await api("/api/listings/search", post({ destination: "x".repeat(201) }));
-    assert.equal(r.status, 400);
-    r = await api("/api/listings/search", post({ destination: "none" }));
-    assert.equal(r.data.redirectTo, "/listings");
-    await api("/api/listings");
+    assert.equal((await search("   ")).status, 400);
+    assert.equal((await search("x".repeat(201))).status, 400);
+    assert.equal((await api("/api/listings?destination=a&destination=b")).status, 400);
+    assert.deepEqual((await search("none")).data.listings, []);
 
-    r = await api("/api/listings/" + id);
-    assert.equal(r.data.view, "show");
-    assert.equal(r.data.listingDet.owner.username, "owner");
-    assert.equal(r.data.listingDet.reviews[0].author.username, "visitor");
+    r = await api(listingPath);
+    assert.equal(r.data.listing.owner.username, "owner");
+    assert.equal(r.data.listing.reviews[0].author.username, "visitor");
     assert.equal(r.data.mapToken, process.env.MAP_TOKEN);
     assert.ok(operations.some(op => op.populate?.[1] === "username"));
+    assert.equal((await api("/api/listings/" + new mongoose.Types.ObjectId())).status, 404);
 
-    r = await api("/api/dashboard");
-    assert.deepEqual(r, { status: 401, data: { redirectTo: "/login" } });
-    // Opening another protected page updates the existing post-login redirect.
-    await api("/api/login");
-    r = await api("/api/listings/new");
-    assert.deepEqual(r, { status: 401, data: { redirectTo: "/login" } });
-    r = await api("/api/login");
-    assert.equal(r.data.view, "signin");
-    assert.deepEqual(r.data.error, ["you must be logged in to perform this action"]);
-    r = await api("/api/login", post({ username: "owner", password: "wrong" }));
+    // Authorization errors are JSON statuses, not redirects.
+    assert.deepEqual(await api("/api/dashboard"), { status: 401, data: { message: "You must be logged in" } });
+    assert.equal((await api("/api/listings", listingForm())).status, 401);
+    r = await api("/api/auth/login", post({ username: "owner", password: "wrong" }));
     assert.equal(r.status, 401);
-    assert.equal(r.data.redirectTo, "/login");
-    assert.ok((await api("/api/login")).data.error.length);
-    r = await api("/api/login", post({ username: "owner", password: "test-password" }));
-    assert.equal(r.data.redirectTo, "/listings/new");
-    r = await api("/api/listings/new");
-    assert.equal(r.data.view, "new");
-    assert.equal(r.data.currUser.username, "owner");
-    assert.deepEqual(r.data.success, ["Welcome Back !"]);
+    assert.equal(r.data.message, "Invalid username or password");
+    r = await api("/api/auth/login", post({ username: "owner", password: "test-password" }));
+    assert.equal(r.data.user.username, "owner");
+    assert.equal(r.data.message, "Welcome Back !");
+    assert.equal((await api("/api/auth/session")).data.user.username, "owner");
+    assert.deepEqual(Object.keys((await api("/api/auth/session")).data.user).sort(), ["_id", "email", "username"]);
 
     r = await api("/api/dashboard?owner=" + visitorId);
     assert.equal(r.status, 200);
-    assert.equal(r.data.view, "dashboard");
-    assert.equal(r.data.currUser.username, "owner");
     assert.deepEqual(r.data.stats, { listingCount: 3, averageRating: 3.5, totalReviews: 3, ratedListings: 2 });
     assert.ok(operations.some(op => op.find?.owner?.equals(ownerId)));
-    assert.deepEqual(r.data.myListings.map(l => l.title), [listing.title, "Mountain cabin", "Unrated homestay"]);
-    assert.deepEqual(r.data.myListings.map(l => l.averageRating), [4, 3, null]);
-    assert.deepEqual(r.data.myListings.map(l => l.reviewCount), [2, 1, 0]);
-    assert.ok(r.data.myListings.every(l => !Object.hasOwn(l, "reviews")));
+    assert.deepEqual(r.data.listings.map(l => l.title), [listing.title, "Mountain cabin", "Unrated homestay"]);
+    assert.deepEqual(r.data.listings.map(l => l.averageRating), [4, 3, null]);
+    assert.deepEqual(r.data.listings.map(l => l.reviewCount), [2, 1, 0]);
+    assert.ok(r.data.listings.every(l => !Object.hasOwn(l, "reviews")));
 
-    r = await api("/api/listings", listingForm());
+    r = await api("/api/listings", listingForm("POST", true));
     assert.equal(r.status, 201);
-    assert.equal(r.data.redirectTo, "/listings");
+    assert.equal(r.data.message, "New Listing Created !");
+    assert.ok(r.data.id);
     assert.equal(operations.at(-1).created.title, "New home");
+    assert.equal(operations.at(-1).created.image.filename, "mock-upload");
     assert.equal(String(operations.at(-1).created.owner), String(ownerId));
     assert.deepEqual(operations.at(-1).created.geometry.coordinates, geometry.coordinates);
-    assert.deepEqual((await api("/api/listings")).data.success, ["New Listing Created !"]);
-
-    r = await api("/api/listings/" + id + "/edit");
-    assert.equal(r.data.view, "edit");
-    assert.equal(r.data.listing.title, listing.title);
-    assert.equal(r.data.originalURl, listing.image.url);
-    assert.equal(r.data.categories.length, 9);
-    r = await api("/api/listings/" + id, listingForm("PUT"));
-    assert.equal(r.data.redirectTo, "/listings/" + id);
-    assert.equal(operations.at(-1).update.title, "New home");
-    r = await api("/api/listings/" + id + "?_method=PUT", listingForm());
-    assert.equal(r.data.redirectTo, "/listings/" + id);
+    assert.equal((await api("/api/listings", post({ title: "Incomplete" }))).status, 400);
+    r = await api(listingPath, listingForm("PUT"));
+    assert.equal(r.status, 200);
+    assert.equal(r.data.id, String(id));
     assert.equal(operations.at(-1).update.title, "New home");
     assert.equal(operations.at(-1).update.image.url, listing.image.url);
+    r = await api(listingPath, listingForm("PUT", true));
+    assert.equal(r.status, 200);
+    assert.equal(operations.at(-1).update.image.filename, "mock-upload");
+    assert.equal((await api(listingPath + "?_method=PUT", listingForm())).status, 404);
 
-    r = await api("/api/listings/" + id + "/review", post({ "review[comment]": "owner review", "review[rating]": "5" }));
-    assert.equal(r.status, 403);
-    assert.equal(r.data.view, "error");
+    assert.equal((await api(reviewsPath, post({ comment: "owner review", rating: 5 }))).status, 403);
+    assert.equal((await api(reviewsPath + "/" + reviewId, { method: "DELETE" })).status, 403);
 
-    r = await api("/api/logout");
-    assert.equal(r.data.redirectTo, "/listings");
-    r = await api("/api/listings");
-    assert.equal(r.data.currUser, null);
-    assert.deepEqual(r.data.success, ["You are logged out !"]);
-
-    r = await api("/api/login", post({ username: "visitor", password: "test-password" }));
-    assert.equal(r.data.redirectTo, "/listings");
-    await api("/api/listings");
+    r = await api("/api/auth/logout", post({}));
+    assert.equal(r.data.message, "You are logged out !");
+    assert.deepEqual((await api("/api/auth/session")).data, { user: null });
+    assert.equal((await api("/api/dashboard")).status, 401);
+    await api("/api/auth/login", post({ username: "visitor", password: "test-password" }));
     r = await api("/api/dashboard");
-    assert.equal(r.data.myListings.length, 1);
-    assert.equal(r.data.myListings[0].title, "Visitor’s listing");
+    assert.equal(r.data.listings.length, 1);
+    assert.equal(r.data.listings[0].title, "Visitor’s listing");
     assert.deepEqual(r.data.stats, { listingCount: 1, averageRating: null, totalReviews: 0, ratedListings: 0 });
-    r = await api("/api/listings/" + id + "/edit");
-    assert.equal(r.status, 403);
-    assert.equal(r.data.redirectTo, "/listings/" + id);
-
-    r = await api("/api/listings/" + id + "/review", post({ "review[comment]": "Nice place", "review[rating]": "4" }));
+    assert.equal((await api(listingPath, listingForm("PUT"))).status, 403);
+    assert.equal((await api(listingPath, { method: "DELETE" })).status, 403);
+    assert.equal((await api(reviewsPath, post({ comment: "Bad rating", rating: 6 }))).status, 400);
+    r = await api(reviewsPath, post({ comment: "Nice place", rating: 4 }));
     assert.equal(r.status, 201);
     assert.ok(operations.some(op => op.createdReview?.comment === "Nice place"));
-    r = await api("/api/listings/" + id + "/reviews/" + reviewId, { method: "DELETE" });
-    assert.equal(r.data.redirectTo, "/listings/" + id + "/");
-    assert.ok(operations.some(op => String(op.deletedReview) === String(reviewId)));
-    r = await api("/api/listings/" + id + "/reviews/" + reviewId + "?_method=DELETE", post({}));
-    assert.equal(r.data.redirectTo, "/listings/" + id + "/");
+    r = await api(reviewsPath + "/" + reviewId, { method: "DELETE" });
+    assert.equal(r.status, 200);
     assert.ok(operations.some(op => String(op.deletedReview) === String(reviewId)));
 
-    await api("/api/logout");
-    r = await api("/api/listings/" + id + "/reviews/" + reviewId, { method: "DELETE" });
-    assert.deepEqual(r, { status: 401, data: { redirectTo: "/login" } });
-    r = await api("/api/login", post({ username: "owner", password: "test-password" }));
-    assert.equal(r.data.redirectTo, "/listings/" + id);
-    r = await api("/api/listings/" + id, { method: "DELETE" });
-    assert.equal(r.data.redirectTo, "/listings");
-    r = await api("/api/listings/" + id + "?_method=DELETE", post({ imageFilename: "untrusted" }));
-    assert.equal(r.data.redirectTo, "/listings");
+    await api("/api/auth/logout", post({}));
+    assert.equal((await api(reviewsPath + "/" + reviewId, { method: "DELETE" })).status, 401);
+    await api("/api/auth/login", post({ username: "owner", password: "test-password" }));
+    r = await api(listingPath, { method: "DELETE" });
+    assert.equal(r.data.message, "Listing Deleted !");
     assert.ok(operations.some(op => String(op.deletedListing) === String(id)));
 
-    await api("/api/logout");
-    r = await api("/api/signup");
-    assert.equal(r.data.view, "signup");
-
-    // Client-side constraints can be bypassed, so reject bad registrations at the API.
+    await api("/api/auth/logout", post({}));
     const validSignup = { username: "newuser", email: "new@example.com", password: "Strong1!" };
     for (const email of ["not-an-email", "name@domain", "name@@example.com", "name@example.invalid", ""]) {
-        r = await api("/api/signup", post({ ...validSignup, email }));
-        assert.deepEqual(r, { status: 400, data: { redirectTo: "/signup" } });
-        r = await api("/api/signup");
-        assert.ok(r.data.error.some(message => message.includes("valid email address")));
-        assert.equal(r.data.currUser, null);
+        r = await api("/api/auth/signup", post({ ...validSignup, email }));
+        assert.equal(r.status, 400);
+        assert.match(r.data.message, /valid email address/);
+        assert.deepEqual((await api("/api/auth/session")).data, { user: null });
     }
     for (const password of ["Short1!", "lowercase1!", "UPPERCASE1!", "NoNumber!", "MissingSymbol1", "SpaceOnly1 ", ""]) {
-        r = await api("/api/signup", post({ ...validSignup, password }));
-        assert.deepEqual(r, { status: 400, data: { redirectTo: "/signup" } });
-        r = await api("/api/signup");
-        assert.ok(r.data.error.some(message => message.includes("Password must be at least 8 characters")));
-        assert.equal(r.data.currUser, null);
+        r = await api("/api/auth/signup", post({ ...validSignup, password }));
+        assert.equal(r.status, 400);
+        assert.match(r.data.message, /Password must be at least 8 characters/);
+        assert.deepEqual((await api("/api/auth/session")).data, { user: null });
     }
     assert.equal(operations.filter(op => op.registered).length, 0);
-    r = await api("/api/signup", post(validSignup));
+    r = await api("/api/auth/signup", post(validSignup));
     assert.equal(r.status, 201);
+    assert.equal(r.data.user.username, "newuser");
+    assert.equal(r.data.message, "Welcome to StayVia !");
     assert.deepEqual(operations.filter(op => op.registered), [{ registered: "newuser" }]);
-    r = await api("/api/listings");
-    assert.equal(r.data.currUser.username, "newuser");
-    assert.deepEqual(r.data.success, ["Welcome to StayVia !"]);
+    assert.equal((await api("/api/auth/session")).data.user.username, "newuser");
 
     r = await api("/api/dashboard");
     assert.deepEqual(r.data.stats, { listingCount: 0, averageRating: null, totalReviews: 0, ratedListings: 0 });
-    assert.deepEqual(r.data.myListings, []);
+    assert.deepEqual(r.data.listings, []);
 
-    r = await api("/api/no-such-page");
-    assert.equal(r.status, 404);
-    assert.equal(r.data.view, "error");
-    assert.equal(r.data.err.message, "page not found");
+    assert.equal((await api("/api/login")).status, 404);
+    assert.equal((await api("/api/listings/new")).status, 404);
+    assert.equal((await api(listingPath + "/edit")).status, 404);
+    assert.deepEqual(await api("/api/no-such-page"), { status: 404, data: { message: "API endpoint not found" } });
 });

@@ -1,41 +1,49 @@
 const User = require("../models/User");
-const { signupSchema } = require("../schema");
+const ExpressError = require("../utils/ExpressError");
 
-let signUpRender = (req, res) => res.page("signup");
-let createUser = async (req, res, next) => {
+function publicUser(user) {
+    return user ? { _id: user._id, username: user.username, email: user.email } : null;
+}
+
+function getSession(req, res) {
+    res.json({ user: publicUser(req.user) });
+}
+
+async function signup(req, res, next) {
+    const { username, email, password } = req.body;
+    const newUser = new User({ email, username });
+    let user;
     try {
-        const { error, value } = signupSchema.validate(req.body, { abortEarly: false });
-        if (error) {
-            const messages = [...new Set(error.details.map(detail => detail.message))];
-            req.flash("error", messages.join(" "));
-            return res.navigate("/signup", 400);
+        user = await User.register(newUser, password);
+    } catch (error) {
+        if (error.name === "UserExistsError" || error.name === "ValidationError" || error.code === 11000) {
+            throw new ExpressError(400, "That username or email is already in use");
         }
-        const { username, email, password } = value;
-        const newUser = new User({ email, username });
-        const addedUser = await User.register(newUser, password);
-        req.login(addedUser, err => {
-            if (err) return next(err);
-            req.flash("success", "Welcome to StayVia !");
-            res.navigate("/listings", 201);
-        });
-    } catch (err) {
-        req.flash("error", err.message);
-        res.navigate("/signup", 400);
+        throw error;
     }
-};
-let loginRender = (req, res) => res.page("signin");
-let loginUser = (req, res) => {
-    req.flash("success", "Welcome Back !");
-    const returnTo = res.locals.returnTo;
-    delete req.session.returnTo;
-    res.navigate(returnTo?.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/listings");
-};
-let logoutUser = (req, res, next) => {
-    req.logout(err => {
-        if (err) return next(err);
-        req.flash("success", "You are logged out !");
-        res.navigate("/listings");
-    });
-};
 
-module.exports = { signUpRender, createUser, loginRender, loginUser, logoutUser };
+    req.logIn(user, error => {
+        if (error) return next(error);
+        res.status(201).json({ user: publicUser(user), message: "Welcome to StayVia !" });
+    });
+}
+
+function login(req, res, next) {
+    req.app.locals.passport.authenticate("local", (error, user, info) => {
+        if (error) return next(error);
+        if (!user) return next(new ExpressError(401, info?.message || "Invalid username or password"));
+        req.logIn(user, error => {
+            if (error) return next(error);
+            res.json({ user: publicUser(user), message: "Welcome Back !" });
+        });
+    })(req, res, next);
+}
+
+function logout(req, res, next) {
+    req.logout(error => {
+        if (error) return next(error);
+        res.json({ message: "You are logged out !" });
+    });
+}
+
+module.exports = { getSession, signup, login, logout };
