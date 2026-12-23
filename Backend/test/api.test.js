@@ -164,6 +164,12 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     assert.equal(r.data.redirectTo, "/listings");
     assert.deepEqual((await api("/api/listings")).data.error, ["No Listing in this Category"]);
 
+    // The React navbar now uses a bookmarkable URL; the legacy POST remains supported.
+    r = await api("/api/listings/search?" + new URLSearchParams({ destination: "Islamabad" }));
+    assert.equal(r.data.view, "index");
+    assert.equal(r.data.listPresent[0].title, listing.title);
+    assert.equal((await api("/api/listings/search")).data.redirectTo, "/listings");
+    assert.equal((await api("/api/listings/search?destination=%20")).status, 400);
     r = await api("/api/listings/search", post({ destination: "Islamabad" }));
     assert.equal(r.data.view, "index");
     assert.equal(r.data.listPresent.length, 1);
@@ -252,6 +258,9 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     assert.equal(r.data.listing.title, listing.title);
     assert.equal(r.data.originalURl, listing.image.url);
     assert.equal(r.data.categories.length, 9);
+    r = await api("/api/listings/" + id, listingForm("PUT"));
+    assert.equal(r.data.redirectTo, "/listings/" + id);
+    assert.equal(operations.at(-1).update.title, "New home");
     r = await api("/api/listings/" + id + "?_method=PUT", listingForm());
     assert.equal(r.data.redirectTo, "/listings/" + id);
     assert.equal(operations.at(-1).update.title, "New home");
@@ -281,12 +290,20 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     r = await api("/api/listings/" + id + "/review", post({ "review[comment]": "Nice place", "review[rating]": "4" }));
     assert.equal(r.status, 201);
     assert.ok(operations.some(op => op.createdReview?.comment === "Nice place"));
+    r = await api("/api/listings/" + id + "/reviews/" + reviewId, { method: "DELETE" });
+    assert.equal(r.data.redirectTo, "/listings/" + id + "/");
+    assert.ok(operations.some(op => String(op.deletedReview) === String(reviewId)));
     r = await api("/api/listings/" + id + "/reviews/" + reviewId + "?_method=DELETE", post({}));
     assert.equal(r.data.redirectTo, "/listings/" + id + "/");
     assert.ok(operations.some(op => String(op.deletedReview) === String(reviewId)));
 
     await api("/api/logout");
-    await api("/api/login", post({ username: "owner", password: "test-password" }));
+    r = await api("/api/listings/" + id + "/reviews/" + reviewId, { method: "DELETE" });
+    assert.deepEqual(r, { status: 401, data: { redirectTo: "/login" } });
+    r = await api("/api/login", post({ username: "owner", password: "test-password" }));
+    assert.equal(r.data.redirectTo, "/listings/" + id);
+    r = await api("/api/listings/" + id, { method: "DELETE" });
+    assert.equal(r.data.redirectTo, "/listings");
     r = await api("/api/listings/" + id + "?_method=DELETE", post({ imageFilename: "untrusted" }));
     assert.equal(r.data.redirectTo, "/listings");
     assert.ok(operations.some(op => String(op.deletedListing) === String(id)));

@@ -11,7 +11,9 @@ router.route("/")
     .get(wrapAsync(index))
     // Multipart fields are parsed by Multer before Joi validation.
     .post(isloggedin, upload.single("listing[image]"), validateSchema, wrapAsync(createNew));
-router.post("/search", wrapAsync(searchListings));
+router.route("/search")
+    .get(wrapAsync(searchListings))
+    .post(wrapAsync(searchListings)); // Legacy clients may still POST a search.
 router.get("/new", isloggedin, renderNew);
 router.route("/:id")
     .get(wrapAsync(showListing))

@@ -1,13 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 
-function Rating({ rating, reviewCount }) {
-    return rating === null || rating === undefined
-        ? <span className="text-muted">No reviews yet</span>
-        : <span><i className="fa-solid fa-star dashboard-star" aria-hidden="true"></i> {rating.toFixed(1)} <span className="text-muted">({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})</span></span>;
-}
-
-export default function Dashboard({ currUser, stats, myListings = [] }) {
+export default function DashboardPage({ currUser, stats, myListings = [] }) {
     const { listingCount = 0, averageRating = null, ratedListings = 0 } = stats || {};
     return (
         <main className="dashboard-page mx-auto mt-4 mb-5 px-2 px-sm-3">
@@ -63,7 +57,9 @@ export default function Dashboard({ currUser, stats, myListings = [] }) {
                                             <span className="title"><b>{listing.title}</b></span><br />
                                             <span className="price">Rs. {Number(listing.price).toLocaleString('en-PK')} / night</span><br />
                                             <span className="dashboard-listing-location text-muted">{listing.location}, {listing.country}</span><br />
-                                            <span className="dashboard-listing-rating"><Rating rating={listing.averageRating} reviewCount={listing.reviewCount} /></span>
+                                            <span className="dashboard-listing-rating">{listing.averageRating == null
+                                                ? <span className="text-muted">No reviews yet</span>
+                                                : <><i className="fa-solid fa-star dashboard-star" aria-hidden="true"></i> {listing.averageRating.toFixed(1)} <span className="text-muted">({listing.reviewCount} {listing.reviewCount === 1 ? 'review' : 'reviews'})</span></>}</span>
                                         </p>
                                     </div>
                                 </Link>

@@ -1,10 +1,10 @@
 import React from 'react';
 
-export default function Signup({ onSubmit, pending }) {
+export default function SignupPage({ submitForm, pending }) {
     return <>
         <br />
         <h3 className="mb-3 col-6 offset-3">SignUp</h3>
-        <form action="/signup" method="post" className="needs-validation" noValidate onSubmit={onSubmit}>
+        <form className="needs-validation" noValidate onSubmit={submitForm('/signup')}>
             <div className="row">
                 <div className="col-6 offset-3">
                     <div className="mb-3">

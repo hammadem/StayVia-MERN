@@ -26,13 +26,9 @@ let createUser = async (req, res, next) => {
 let loginRender = (req, res) => res.page("signin");
 let loginUser = (req, res) => {
     req.flash("success", "Welcome Back !");
-    const redirect = res.locals.prepath === "/review" ? res.locals.baseUrl : res.locals.path;
-    delete req.session.path;
-    delete req.session.prepath;
-    delete req.session.baseUrl;
-    // The stored redirect is derived from a local request path, not user-supplied URLs.
-    // A previous mutation path must never cause an external navigation.
-    res.navigate(redirect && redirect.startsWith("/") && !redirect.startsWith("//") ? redirect : "/listings");
+    const returnTo = res.locals.returnTo;
+    delete req.session.returnTo;
+    res.navigate(returnTo?.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/listings");
 };
 let logoutUser = (req, res, next) => {
     req.logout(err => {

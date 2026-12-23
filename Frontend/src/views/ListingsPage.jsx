@@ -13,25 +13,21 @@ const filters = [
     ['Camping', 'fa-solid fa-campground'],
 ];
 
-export default function Index({ listPresent = [] }) {
+export default function ListingsPage({ listPresent: listings = [] }) {
     const [showTax, setShowTax] = useState(false);
     const [overflow, setOverflow] = useState(false);
     const filterRef = useRef(null);
     useEffect(() => {
-        const detectOverflow = () => {
-            const el = filterRef.current;
-            if (el) setOverflow(el.scrollWidth > el.clientWidth);
-        };
+        const filters = filterRef.current;
+        const detectOverflow = () => setOverflow(filters.scrollWidth > filters.clientWidth);
         detectOverflow();
-        window.addEventListener('resize', detectOverflow);
-        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(detectOverflow) : null;
-        if (observer && filterRef.current) observer.observe(filterRef.current);
-        return () => { window.removeEventListener('resize', detectOverflow); observer?.disconnect(); };
+        const observer = new ResizeObserver(detectOverflow);
+        observer.observe(filters);
+        return () => observer.disconnect();
     }, []);
     function scroll(direction) {
-        const width = window.screen.width;
-        const distance = width >= 550 ? 200 : width >= 545 ? 150 : width < 380 ? 70 : 100;
-        filterRef.current?.scrollBy({ left: direction * distance, behavior: 'smooth' });
+        const filters = filterRef.current;
+        filters.scrollBy({ left: direction * Math.max(70, filters.clientWidth / 2), behavior: 'smooth' });
     }
     return (
         <div className="indexpg mt-2 d-flex flex-column ">
@@ -57,7 +53,7 @@ export default function Index({ listPresent = [] }) {
                 </div>
             </div>
             <div className="row row-cols-lg-6 row-cols-1 flex-wrap justify-content-center">
-                {listPresent.map(listing => <div className="card col mt-3" style={{ width: '15rem' }} key={listing._id}>
+                {listings.map(listing => <div className="card col mt-3" style={{ width: '15rem' }} key={listing._id}>
                     <Link className="link-card" to={'/listings/' + listing._id}>
                         <img src={listing.image?.url} className="card-img-top main-img" alt={listing.title} />
                         <div className="card-img-overlay"></div>
