@@ -239,9 +239,16 @@ body {
 
 /* Show Page */
 
+.listing-detail-card {
+    max-width: 984px;
+}
+
 .show-img {
     margin-top: 1rem;
+    width: 100%;
+    max-width: 960px;
     height: 26rem;
+    object-fit: cover;
     border-radius: 1rem !important;
 }
 

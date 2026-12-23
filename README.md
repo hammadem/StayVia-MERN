@@ -119,6 +119,8 @@ The Express controllers still use the same route paths and database queries. Eac
 
 The logged-in Dashboard displays the user's listing count, portfolio average star rating (the mean of rated listings' individual averages), and their own listings with review counts and links to view or edit them. Unrated listings display “No reviews yet” and are excluded from the average; no database migration is needed.
 
+New registrations require a valid email address format and a password with at least 8 characters, including lowercase, uppercase, a number, and a special character. The form and backend both enforce these rules; the email check does not verify mailbox ownership. Existing users can still sign in with their existing passwords.
+
 React calls these routes with an /api prefix, leaving the browser page URLs unchanged. For example, the visible page /listings/123 uses GET /api/listings/123. When Express is run without a built frontend, the original unprefixed backend URLs are also available. Method-override form actions such as POST /listings/:id?_method=PUT remain supported.
 
 Former res.redirect calls now send `{ "redirectTo": "/listings" }`. React navigates there and the following page request consumes the original session flash messages. Error pages receive `err: { status, message }` as a prop.

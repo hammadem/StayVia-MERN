@@ -11,7 +11,7 @@ export default function Show({ listingDet, currUser, mapToken, onSubmit, pending
             <div className="col-8 offset-2">
                 <h2 className="title-heading">{listingDet.title}</h2>
             </div>
-            <div className="card offset-2 col-lg-7 col-md-8 col-sm-9 col-10">
+            <div className="card offset-2 col-lg-7 col-md-8 col-sm-9 col-10 listing-detail-card">
                 <img src={listingDet.image?.url} className="card-img-top show-img" alt={listingDet.title} />
                 <div className="card-body show-card-body">
                     <div className="row">

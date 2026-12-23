@@ -1,9 +1,16 @@
 const User = require("../models/User");
+const { signupSchema } = require("../schema");
 
 let signUpRender = (req, res) => res.page("signup");
 let createUser = async (req, res, next) => {
     try {
-        const { username, email, password } = req.body;
+        const { error, value } = signupSchema.validate(req.body, { abortEarly: false });
+        if (error) {
+            const messages = [...new Set(error.details.map(detail => detail.message))];
+            req.flash("error", messages.join(" "));
+            return res.navigate("/signup", 400);
+        }
+        const { username, email, password } = value;
         const newUser = new User({ email, username });
         const addedUser = await User.register(newUser, password);
         req.login(addedUser, err => {

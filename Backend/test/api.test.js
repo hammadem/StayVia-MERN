@@ -121,6 +121,7 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     t.mock.method(User, "serializeUser", () => (user, done) => done(null, user.username));
     t.mock.method(User, "deserializeUser", () => (username, done) => done(null, users[username]));
     t.mock.method(User, "register", async (user) => {
+        operations.push({ registered: user.username });
         users[user.username] = user;
         return user;
     });
@@ -293,8 +294,27 @@ test("StayVia JSON pages, flash/session behavior and existing route methods", as
     await api("/api/logout");
     r = await api("/api/signup");
     assert.equal(r.data.view, "signup");
-    r = await api("/api/signup", post({ username: "newuser", email: "new@example.test", password: "test-password" }));
+
+    // Client-side constraints can be bypassed, so reject bad registrations at the API.
+    const validSignup = { username: "newuser", email: "new@example.com", password: "Strong1!" };
+    for (const email of ["not-an-email", "name@domain", "name@@example.com", "name@example.invalid", ""]) {
+        r = await api("/api/signup", post({ ...validSignup, email }));
+        assert.deepEqual(r, { status: 400, data: { redirectTo: "/signup" } });
+        r = await api("/api/signup");
+        assert.ok(r.data.error.some(message => message.includes("valid email address")));
+        assert.equal(r.data.currUser, null);
+    }
+    for (const password of ["Short1!", "lowercase1!", "UPPERCASE1!", "NoNumber!", "MissingSymbol1", "SpaceOnly1 ", ""]) {
+        r = await api("/api/signup", post({ ...validSignup, password }));
+        assert.deepEqual(r, { status: 400, data: { redirectTo: "/signup" } });
+        r = await api("/api/signup");
+        assert.ok(r.data.error.some(message => message.includes("Password must be at least 8 characters")));
+        assert.equal(r.data.currUser, null);
+    }
+    assert.equal(operations.filter(op => op.registered).length, 0);
+    r = await api("/api/signup", post(validSignup));
     assert.equal(r.status, 201);
+    assert.deepEqual(operations.filter(op => op.registered), [{ registered: "newuser" }]);
     r = await api("/api/listings");
     assert.equal(r.data.currUser.username, "newuser");
     assert.deepEqual(r.data.success, ["Welcome to StayVia !"]);
