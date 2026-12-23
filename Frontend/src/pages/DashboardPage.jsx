@@ -1,12 +1,17 @@
-import React from 'react';
+import useApi from '../hooks/useApi.js';
+import ErrorPage from './ErrorPage.jsx';
 import { Link } from 'react-router-dom';
 
-export default function DashboardPage({ currUser, stats, myListings = [] }) {
+export default function DashboardPage({ user }) {
+    const { data, loading, error } = useApi('/dashboard');
+    if (loading) return <p role="status" className="text-center mt-4">Loading...</p>;
+    if (error) return <ErrorPage message={error.message} />;
+    const { stats, listings: myListings } = data;
     const { listingCount = 0, averageRating = null, ratedListings = 0 } = stats || {};
     return (
         <main className="dashboard-page mx-auto mt-4 mb-5 px-2 px-sm-3">
             <h2 className="mb-1 title-heading">Dashboard</h2>
-            <p className="text-muted mb-4">Welcome, {currUser?.username}!</p>
+            <p className="text-muted mb-4">Welcome, {user?.username}!</p>
 
             <div className="row g-3 mb-4">
                 <div className="col-6">

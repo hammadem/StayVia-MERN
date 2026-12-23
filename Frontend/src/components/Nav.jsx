@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-export default function Nav({ currUser }) {
+export default function Nav({ user, pending, onLogout }) {
     const navigate = useNavigate();
 
     function searchListings(event) {
@@ -36,13 +36,13 @@ export default function Nav({ currUser }) {
                 </div>
                 <div className="navbar-nav mt-1 ms-auto">
                     <Link className="nav-link" to="/listings/new">List your space</Link>
-                    {!currUser && <>
+                    {!user && <>
                         <Link className="nav-link" to="/login"><b>login</b></Link>
                         <Link className="nav-link" to="/signup"><b>sign up</b></Link>
                     </>}
-                    {currUser && <>
+                    {user && <>
                         <Link className="nav-link" to="/dashboard"><b>Dashboard</b></Link>
-                        <Link className="nav-link" to="/logout"><b>logout</b></Link>
+                        <form onSubmit={onLogout}><button className="nav-link btn btn-link" type="submit" disabled={pending}><b>logout</b></button></form>
                     </>}
                 </div>
             </div>

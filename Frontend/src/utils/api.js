@@ -1,15 +1,25 @@
-// Vite proxies /api in development; Express serves it in production.
-export async function requestPage(path, options = {}) {
-    const response = await fetch('/api' + path, { credentials: 'same-origin', ...options });
+// The dev proxy and production Express server both expose the API under /api.
+export async function api(path, { body, ...options } = {}) {
+    const headers = new Headers(options.headers);
+    if (body !== undefined && !(body instanceof FormData)) {
+        headers.set('Content-Type', 'application/json');
+        body = JSON.stringify(body);
+    }
+
+    const response = await fetch('/api' + path, {
+        ...options, headers, body, credentials: 'same-origin',
+    });
     const data = await response.json().catch(() => null);
 
-    // Validation/authorization errors also return a normal page or redirect.
-    if (!data?.view && !data?.redirectTo) throw new Error('something went wrong');
+    if (!response.ok || !data) {
+        const error = new Error(data?.message || 'Something went wrong');
+        error.status = response.status;
+        throw error;
+    }
     return data;
 }
 
-// Let fetch set the correct Content-Type, including the multipart boundary.
 export function formBody(form) {
     const fields = new FormData(form);
-    return form.enctype === 'multipart/form-data' ? fields : new URLSearchParams(fields);
+    return form.enctype === 'multipart/form-data' ? fields : Object.fromEntries(fields);
 }

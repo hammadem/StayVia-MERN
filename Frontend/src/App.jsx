@@ -1,93 +1,109 @@
-import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import Nav from './views/components/Nav.jsx';
-import Flash from './views/components/Flash.jsx';
-import Footer from './views/components/Footer.jsx';
-import ListingsPage from './views/ListingsPage.jsx';
-import ListingDetailsPage from './views/ListingDetailsPage.jsx';
-import CreateListingPage from './views/CreateListingPage.jsx';
-import EditListingPage from './views/EditListingPage.jsx';
-import LoginPage from './views/LoginPage.jsx';
-import SignupPage from './views/SignupPage.jsx';
-import DashboardPage from './views/DashboardPage.jsx';
-import ErrorPage from './views/ErrorPage.jsx';
-import { requestPage, formBody } from './utils/api.js';
+import { useEffect, useState } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import Nav from './components/Nav.jsx';
+import Notice from './components/Notice.jsx';
+import Footer from './components/Footer.jsx';
+import ListingsPage from './pages/ListingsPage.jsx';
+import ListingDetailsPage from './pages/ListingDetailsPage.jsx';
+import CreateListingPage from './pages/CreateListingPage.jsx';
+import EditListingPage from './pages/EditListingPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import SignupPage from './pages/SignupPage.jsx';
+import DashboardPage from './pages/DashboardPage.jsx';
+import ErrorPage from './pages/ErrorPage.jsx';
+import { api, formBody } from './utils/api.js';
 
-const views = {
-    index: ListingsPage,
-    show: ListingDetailsPage,
-    new: CreateListingPage,
-    edit: EditListingPage,
-    signin: LoginPage,
-    signup: SignupPage,
-    dashboard: DashboardPage,
-    error: ErrorPage,
-};
-
-function errorPage(error, currUser) {
-    return { view: 'error', err: { message: error.message }, currUser };
+function RequireAuth({ user, children }) {
+    const location = useLocation();
+    return user ? children : <Navigate to="/login" state={{ returnTo: location.pathname + location.search }} replace />;
 }
 
 export default function App() {
-    const { pathname, search, key } = useLocation();
     const navigate = useNavigate();
-    const [result, setResult] = useState({ key: null, page: null });
+    const location = useLocation();
+    const [user, setUser] = useState(undefined);
+    const [sessionError, setSessionError] = useState(null);
+    const [notice, setNotice] = useState(null);
     const [pending, setPending] = useState(false);
-    const { page } = result;
-    const loading = result.key !== key;
 
-    // Every browser URL (including search) maps directly to an API GET.
     useEffect(() => {
         const controller = new AbortController();
-
-        async function loadPage() {
-            try {
-                const data = await requestPage(pathname + search, { signal: controller.signal });
-                if (controller.signal.aborted) return;
-
-                if (data.redirectTo) navigate(data.redirectTo, { replace: true });
-                else setResult({ key, page: data });
-            } catch (error) {
-                if (!controller.signal.aborted) setResult({ key, page: errorPage(error) });
-            }
-        }
-
-        loadPage();
+        api('/auth/session', { signal: controller.signal })
+            .then(data => {
+                if (!controller.signal.aborted) setUser(data.user);
+            })
+            .catch(error => {
+                if (!controller.signal.aborted) setSessionError(error);
+            });
         return () => controller.abort();
-    }, [pathname, search, key, navigate]);
+    }, []);
 
-    // Pages declare their endpoint and actual HTTP method on each form.
-    function submitForm(path, method = 'POST') {
+    useEffect(() => {
+        if (!notice) return;
+        const timeout = setTimeout(() => setNotice(null), 7000);
+        return () => clearTimeout(timeout);
+    }, [notice]);
+
+    // Shared form validation and request handling; pages decide what happens on success.
+    function submitForm(path, method = 'POST', onSuccess) {
         return async event => {
             event.preventDefault();
             if (pending) return;
-
             const form = event.currentTarget;
             if (form.classList.contains('needs-validation')) form.classList.add('was-validated');
             if (!form.checkValidity()) return;
 
             setPending(true);
+            setNotice(null);
             try {
-                const data = await requestPage(path, { method, body: formBody(form) });
-                if (data.redirectTo) navigate(data.redirectTo);
-                else setResult(current => current.key === key ? { key, page: data } : current);
+                const data = await api(path, { method, body: method === 'DELETE' ? undefined : formBody(form) });
+                if (data.message) setNotice({ message: data.message });
+                onSuccess?.(data);
             } catch (error) {
-                setResult(current => current.key === key ? { key, page: errorPage(error, page?.currUser) } : current);
+                setNotice({ message: error.message, error: true });
+                if (error.status === 401 && user && path !== '/auth/login') {
+                    setUser(null);
+                    navigate('/login', { state: { returnTo: location.pathname + location.search }, replace: true });
+                }
             } finally {
                 setPending(false);
             }
         };
     }
 
-    const Page = views[page?.view] || ErrorPage;
+    function onLogin(data) {
+        setUser(data.user);
+        const returnTo = location.state?.returnTo;
+        const destination = typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')
+            ? returnTo : '/listings';
+        navigate(destination, { replace: true });
+    }
+
+    const formProps = { submitForm, pending };
 
     return <>
-        <Nav key={key} currUser={page?.currUser} />
-        {!loading && <Flash success={page?.success} error={page?.error} />}
+        <Nav user={user} pending={pending}
+            onLogout={submitForm('/auth/logout', 'POST', () => {
+                setUser(null);
+                navigate('/listings', { replace: true });
+            })} />
+        <Notice notice={notice} onDismiss={() => setNotice(null)} />
         <div className="container-fluid">
-            {loading
-                ? <div role="status" className="text-center mt-4">Loading...</div>
-                : <Page key={key + page?.view} {...page} submitForm={submitForm} pending={pending} />}
+            {sessionError ? <ErrorPage message={sessionError.message} />
+                : user === undefined ? <p role="status" className="text-center mt-4">Loading...</p>
+                : <Routes>
+                    <Route path="/" element={<Navigate to="/listings" replace />} />
+                    <Route path="/listings" element={<ListingsPage />} />
+                    <Route path="/listings/search" element={<ListingsPage />} />
+                    <Route path="/listings/category/:categoryName" element={<ListingsPage />} />
+                    <Route path="/listings/:id" element={<ListingDetailsPage user={user} {...formProps} />} />
+                    <Route path="/listings/new" element={<RequireAuth user={user}><CreateListingPage {...formProps} /></RequireAuth>} />
+                    <Route path="/listings/:id/edit" element={<RequireAuth user={user}><EditListingPage user={user} {...formProps} /></RequireAuth>} />
+                    <Route path="/dashboard" element={<RequireAuth user={user}><DashboardPage user={user} /></RequireAuth>} />
+                    <Route path="/login" element={<LoginPage onLogin={onLogin} {...formProps} />} />
+                    <Route path="/signup" element={<SignupPage onLogin={onLogin} {...formProps} />} />
+                    <Route path="*" element={<ErrorPage message="Page not found" />} />
+                </Routes>}
         </div>
         <Footer />
     </>;

@@ -1,13 +1,14 @@
 import React from 'react';
 
-const defaultCategories = ['Homestays', 'Beachfront', 'Resorts', 'Mountains', 'City Apartments', 'Amazing Pools', 'Farms', 'Arctic', 'Camping'];
+const categories = ['Homestays', 'Beachfront', 'Resorts', 'Mountains', 'City Apartments', 'Amazing Pools', 'Farms', 'Arctic', 'Camping'];
 
-export default function ListingFields({ listing, originalImageUrl, categories = defaultCategories }) {
+export default function ListingFields({ listing }) {
     const isEdit = Boolean(listing);
+    const originalImageUrl = listing?.image?.url?.replace('/upload/', '/upload/h_200,w_250/e_blur:10/');
     return <>
         <div className="mb-3">
             <label htmlFor="new-title" className="form-label">Title: </label>
-            <input type="text" name="listing[title]" className="form-control" id="new-title"
+            <input type="text" name="title" className="form-control" id="new-title"
                 defaultValue={listing?.title || ''} placeholder={isEdit ? undefined : 'Catchy Title'} required />
             {!isEdit && <>
                 <div className="invalid-feedback">enter a catchy title</div>
@@ -16,7 +17,7 @@ export default function ListingFields({ listing, originalImageUrl, categories = 
         </div>
         <div className="mb-3">
             <label htmlFor="new-description" className="form-label">Description: </label>
-            <textarea name="listing[description]" id="new-description" className="form-control"
+            <textarea name="description" id="new-description" className="form-control"
                 defaultValue={listing?.description || ''} placeholder={isEdit ? undefined : 'Brief Description'} required />
             {!isEdit && <div className="invalid-feedback">Please enter brief description</div>}
         </div>
@@ -26,31 +27,31 @@ export default function ListingFields({ listing, originalImageUrl, categories = 
         </div>}
         <div className="mb-3">
             <label htmlFor="new-img" className="form-label">Image: </label>
-            <input type="file" id="new-img" name="listing[image]" className="form-control" />
+            <input type="file" id="new-img" name="image" className="form-control" />
         </div>
         <div className="mb-3">
             <label htmlFor="new-price" className="form-label">Price: </label>
-            <input type={isEdit ? 'number' : 'text'} id="new-price" name="listing[price]" className="form-control"
+            <input type="number" min="0" step="any" id="new-price" name="price" className="form-control"
                 defaultValue={listing?.price ?? ''} placeholder={isEdit ? undefined : 'PKR'} required />
             <div className="invalid-feedback">Valid Price required</div>
         </div>
         <div className="row row-cols-md-2">
             <div className="mb-4 col-md-4">
                 <label htmlFor="new-location" className="form-label">Location: </label>
-                <input type="text" id="new-location" className="form-control" name="listing[location]"
+                <input type="text" id="new-location" className="form-control" name="location"
                     defaultValue={listing?.location || ''} placeholder={isEdit ? undefined : 'City, State'} required />
                 <div className="invalid-feedback">Location required</div>
             </div>
             <div className="mb-4 col-md-8">
                 <label htmlFor="new-country" className="form-label">Country: </label>
-                <input type="text" id="new-country" className="form-control" name="listing[country]"
+                <input type="text" id="new-country" className="form-control" name="country"
                     defaultValue={listing?.country || ''} placeholder={isEdit ? undefined : 'Country'} required />
                 <div className="invalid-feedback">Country required</div>
             </div>
         </div>
         <div className="mb-4">
             <label htmlFor="new-category" className="form-label">Category: </label>
-            <select id="new-category" name="listing[category]" className="form-select" defaultValue={listing?.category || ''} required>
+            <select id="new-category" name="category" className="form-select" defaultValue={listing?.category || ''} required>
                 <option value="" disabled>Choose a Category</option>
                 {categories.map(category => <option key={category} value={category}>{category}</option>)}
             </select>

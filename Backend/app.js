@@ -4,27 +4,24 @@ const express = require("express");
 const mongoose = require("mongoose");
 const path = require("path");
 const fs = require("fs");
-const methodOverride = require("method-override");
 const ExpressError = require("./utils/ExpressError");
 const session = require("express-session");
 const MongoStore = require("connect-mongo");
-const flash = require("connect-flash");
 const User = require("./models/User");
 const { Passport } = require("passport");
 const LocalStrategy = require("passport-local");
 
 const listings = require("./routers/listings.js");
-const reviews = require("./routers/reviews.js");
 const users = require("./routers/user.js");
+const { requireLogin } = require("./middlewares");
+const { dashboard } = require("./controllers/dashboardctrl");
 
 // Export the Express app factory so the HTTP contract can be tested without a live DB.
 function createApp({ sessionStore, sessionSecret = process.env.SECRET, serveFrontend = true } = {}) {
     if (!sessionSecret) throw new Error("SECRET environment variable is required");
     const app = express();
     if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
-    app.use(express.urlencoded({ extended: true }));
     app.use(express.json());
-    app.use(methodOverride("_method"));
 
     const passport = new Passport();
     const sessionOptions = {
@@ -40,7 +37,6 @@ function createApp({ sessionStore, sessionSecret = process.env.SECRET, serveFron
     };
     if (sessionStore) sessionOptions.store = sessionStore;
     app.use(session(sessionOptions));
-    app.use(flash());
     app.use(passport.initialize());
     app.use(passport.session());
     passport.use(new LocalStrategy(User.authenticate()));
@@ -50,55 +46,26 @@ function createApp({ sessionStore, sessionSecret = process.env.SECRET, serveFron
 
     const api = express.Router();
     api.use((req, res, next) => {
-        const currUser = req.user
-            ? { _id: req.user._id, username: req.user.username, email: req.user.email }
-            : null;
-        const pageData = {
-            currUser,
-            success: req.flash("success"),
-            error: req.flash("error"),
-            reqPath: req.originalUrl.replace(/^\/api(?=\/|$)/, "") || "/",
-        };
         res.set("Cache-Control", "no-store");
-
-        // A page contains shared session data plus the data needed by its React view.
-        res.page = (view, props = {}, status = 200) =>
-            res.status(status).json({ view, ...pageData, ...props });
-        // A browser navigation is now the React client's responsibility.
-        // Flash messages remain in the session and are consumed by the next page GET.
-        res.navigate = (redirectTo, status = 200) => res.status(status).json({ redirectTo });
         next();
     });
-
+    api.use("/auth", users);
     api.use("/listings", listings);
-    api.use("/listings/:id/", reviews);
-    api.use("/", users);
-    api.get("/", (req, res) => res.navigate("/listings"));
-    api.use((req, res, next) => next(new ExpressError(404, "page not found")));
-    api.use((err, req, res, next) => {
-        const status = err.status || err.statusCode || (err.name === "CastError" ? 404 : 500);
-        if (status >= 500) console.error(err);
-        res.page("error", { err: { status, message: status >= 500 ? "something went wrong" : err.message } }, status);
-    });
-
-    // Namespace requests from React without changing the listing/review/user route definitions.
+    api.get("/dashboard", requireLogin, dashboard);
+    api.use((req, res, next) => next(new ExpressError(404, "API endpoint not found")));
     app.use("/api", api);
+
+    // Only serve the React build for browser routes, never as an API response.
     const frontendDist = path.resolve(__dirname, "../Frontend/dist");
     if (serveFrontend && fs.existsSync(path.join(frontendDist, "index.html"))) {
         app.use(express.static(frontendDist));
         app.get("/{*path}", (req, res) => res.sendFile(path.join(frontendDist, "index.html")));
-    } else {
-        // The original backend URLs remain accessible when the backend runs alone.
-        app.use("/", api);
     }
-    // Body-parser failures occur before the API router is reached.
+    app.use((req, res, next) => next(new ExpressError(404, "Not found")));
     app.use((err, req, res, next) => {
-        const status = err.status || err.statusCode || 500;
-        res.status(status).json({
-            view: "error", success: [], error: [], currUser: null,
-            reqPath: req.originalUrl.replace(/^\/api(?=\/|$)/, "") || "/",
-            err: { status, message: status >= 500 ? "something went wrong" : err.message },
-        });
+        const status = err.status || err.statusCode || (err.name === "CastError" ? 404 : 500);
+        if (status >= 500) console.error(err);
+        res.status(status).json({ message: status >= 500 ? "Something went wrong" : err.message });
     });
     return app;
 }

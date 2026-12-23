@@ -1,15 +1,9 @@
-const express = require ('express');
-const router = express.Router({mergeParams: true});
-const wrapAsync = require ("../utils/wrapAsync");
-const ExpressError = require ("../utils/ExpressError");
-const passport = require('passport');
-const {isloggedin,validateReview,isAuthor} = require ('../middlewares.js');
-const {createReview,deleteReview} = require ('../controllers/reviewctrl.js');
+const express = require("express");
+const { requireLogin, requireReviewAuthor, validateReview } = require("../middlewares");
+const { createReview, deleteReview } = require("../controllers/reviewctrl");
 
-router
-    .post ('/review', isloggedin, validateReview, wrapAsync (createReview)); // Review Create
-
-router
-    .delete ('/reviews/:reviewId', isloggedin, isAuthor, wrapAsync(deleteReview)); // Review Delete
+const router = express.Router({ mergeParams: true });
+router.post("/", requireLogin, validateReview, createReview);
+router.delete("/:reviewId", requireLogin, requireReviewAuthor, deleteReview);
 
 module.exports = router;

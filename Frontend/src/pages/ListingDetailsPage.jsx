@@ -1,11 +1,19 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import Map from './components/Map.jsx';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import useApi from '../hooks/useApi.js';
+import ErrorPage from './ErrorPage.jsx';
+import Map from '../components/Map.jsx';
 
-export default function ListingDetailsPage({ listingDet: listing, currUser, mapToken, submitForm, pending }) {
+export default function ListingDetailsPage({ user, submitForm, pending }) {
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const { data, error, loading, reload } = useApi('/listings/' + encodeURIComponent(id));
+    if (loading) return <p role="status" className="text-center mt-4">Loading...</p>;
+    if (error) return <ErrorPage message={error.message} />;
+    const { listing, mapToken } = data;
     const listingPath = '/listings/' + listing._id;
     const ownerName = listing.owner?.username;
-    const isOwner = Boolean(currUser && listing.owner?._id === currUser._id);
+    const isOwner = Boolean(user && listing.owner?._id === user._id);
     const reviews = listing.reviews || [];
     return <>
         <div className="row mt-4">
@@ -33,30 +41,30 @@ export default function ListingDetailsPage({ listingDet: listing, currUser, mapT
                         <Link to={listingPath + '/edit'} className="btn btn-dark show-btns">Edit</Link>
                     </div>
                     <div className="col-2">
-                        <form onSubmit={submitForm(listingPath, 'DELETE')}>
+                        <form onSubmit={submitForm(listingPath, 'DELETE', () => navigate('/listings'))}>
                             <input type="submit" className="btn btn-dark del-btn show-btns" value="DELETE" disabled={pending} />
                         </form>
                     </div>
                 </div>}
                 <div className="mb-3">
                     <hr />
-                    {currUser && !isOwner && <>
+                    {user && !isOwner && <>
                         <h4 className="mt-4 mb-3">Leave a Review</h4>
-                        <form className="needs-validation" noValidate onSubmit={submitForm(listingPath + '/review')}>
+                        <form className="needs-validation" noValidate onSubmit={submitForm(listingPath + '/reviews', 'POST', reload)}>
                             <label className="form-label">Rating:</label>
                             <fieldset className="starability-basic">
-                                <input type="radio" id="no-rate" className="input-no-rate" name="review[rating]" value="1" defaultChecked aria-label="No rating." />
+                                <input type="radio" id="no-rate" className="input-no-rate" name="rating" value="1" defaultChecked aria-label="No rating." />
                                 {['Terrible', 'Not good', 'Average', 'Very good', 'Amazing'].map((title, i) => {
                                     const value = i + 1;
                                     return <React.Fragment key={value}>
-                                        <input type="radio" id={'second-rate' + value} name="review[rating]" value={value} />
+                                        <input type="radio" id={'second-rate' + value} name="rating" value={value} />
                                         <label htmlFor={'second-rate' + value} title={title}>{value} {value === 1 ? 'star' : 'stars'}</label>
                                     </React.Fragment>;
                                 })}
                             </fieldset>
                             <div className="mb-3">
                                 <label htmlFor="comment" className="form-label">comment:</label>
-                                <textarea name="review[comment]" id="comment" cols={30} rows={5} className="form-control" required />
+                                <textarea name="comment" id="comment" cols={30} rows={5} className="form-control" required />
                                 <div className="invalid-feedback">comment should be entered</div>
                             </div>
                             <input type="submit" value="submit" className="mb-3 btn btn-outline-dark" disabled={pending} />
@@ -72,8 +80,8 @@ export default function ListingDetailsPage({ listingDet: listing, currUser, mapT
                                 <h5 className="card-title">{review.author?.username || 'Unknown'}</h5>
                                 <p className="card-text">{review.comment}</p>
                                 <span>{Array.from({ length: 5 }, (_, i) => i < review.rating ? '★' : '☆').join(' ')}</span>
-                                {currUser && review.author?._id === currUser._id && <div className="mt-2">
-                                    <form onSubmit={submitForm(listingPath + '/reviews/' + review._id, 'DELETE')}>
+                                {user && review.author?._id === user._id && <div className="mt-2">
+                                    <form onSubmit={submitForm(listingPath + '/reviews/' + review._id, 'DELETE', reload)}>
                                         <input type="submit" value="remove" className="btn dark-btn" disabled={pending} />
                                     </form>
                                 </div>}
