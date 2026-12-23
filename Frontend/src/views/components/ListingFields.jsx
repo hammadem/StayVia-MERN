@@ -2,8 +2,7 @@ import React from 'react';
 
 const defaultCategories = ['Homestays', 'Beachfront', 'Resorts', 'Mountains', 'City Apartments', 'Amazing Pools', 'Farms', 'Arctic', 'Camping'];
 
-// Shared markup from new.ejs and edit.ejs; the edit-specific initial values are props.
-export default function ListingFields({ listing, originalURl, categories = defaultCategories }) {
+export default function ListingFields({ listing, originalImageUrl, categories = defaultCategories }) {
     const isEdit = Boolean(listing);
     return <>
         <div className="mb-3">
@@ -23,7 +22,7 @@ export default function ListingFields({ listing, originalURl, categories = defau
         </div>
         {isEdit && <div className="mb-4" style={{ height: '200px', width: '300px' }}>
             <span>Original Image:</span><br />
-            <img src={originalURl} style={{ height: '100%', width: '100%', objectFit: 'cover' }} alt="Original listing" />
+            <img src={originalImageUrl} style={{ height: '100%', width: '100%', objectFit: 'cover' }} alt="Original listing" />
         </div>}
         <div className="mb-3">
             <label htmlFor="new-img" className="form-label">Image: </label>

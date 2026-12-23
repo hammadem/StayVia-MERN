@@ -53,22 +53,17 @@ function createApp({ sessionStore, sessionSecret = process.env.SECRET, serveFron
         const currUser = req.user
             ? { _id: req.user._id, username: req.user.username, email: req.user.email }
             : null;
-        res.locals.success = req.flash("success");
-        res.locals.error = req.flash("error");
-        res.locals.currUser = currUser;
-        res.locals.reqPath = req.originalUrl.replace(/^\/api(?=\/|$)/, "") || "/";
+        const pageData = {
+            currUser,
+            success: req.flash("success"),
+            error: req.flash("error"),
+            reqPath: req.originalUrl.replace(/^\/api(?=\/|$)/, "") || "/",
+        };
         res.set("Cache-Control", "no-store");
 
-        // These are the exact variables previously supplied by Express to EJS.
-        // The React layout receives the common locals; the matching page receives props.
-        res.page = (view, props = {}, status = 200) => res.status(status).json({
-            view,
-            success: res.locals.success,
-            error: res.locals.error,
-            currUser,
-            reqPath: res.locals.reqPath,
-            ...props,
-        });
+        // A page contains shared session data plus the data needed by its React view.
+        res.page = (view, props = {}, status = 200) =>
+            res.status(status).json({ view, ...pageData, ...props });
         // A browser navigation is now the React client's responsibility.
         // Flash messages remain in the session and are consumed by the next page GET.
         res.navigate = (redirectTo, status = 200) => res.status(status).json({ redirectTo });

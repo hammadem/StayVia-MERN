@@ -12,15 +12,15 @@ StayVia-MERN/
 │   ├── public/css/                # Original CSS and rating styles
 │   ├── src/
 │   │   ├── views/
-│   │   │   ├── components/        # Boilerplate, Nav, Flash, Footer, Map, ListingFields
-│   │   │   ├── Index.jsx
-│   │   │   ├── Show.jsx
-│   │   │   ├── New.jsx
-│   │   │   ├── Edit.jsx
-│   │   │   ├── Signin.jsx
-│   │   │   ├── Signup.jsx
-│   │   │   ├── Dashboard.jsx
-│   │   │   └── Error.jsx
+│   │   │   ├── components/        # Nav, Flash, Footer, Map, ListingFields
+│   │   │   ├── ListingsPage.jsx
+│   │   │   ├── ListingDetailsPage.jsx
+│   │   │   ├── CreateListingPage.jsx
+│   │   │   ├── EditListingPage.jsx
+│   │   │   ├── LoginPage.jsx
+│   │   │   ├── SignupPage.jsx
+│   │   │   ├── DashboardPage.jsx
+│   │   │   └── ErrorPage.jsx
 │   │   ├── utils/api.js
 │   │   ├── App.jsx
 │   │   └── main.jsx
@@ -81,9 +81,9 @@ npm run dev:frontend
 
 Open http://localhost:5173/listings. The Vite proxy forwards /api requests to Express on port 8080. Passport still uses the same MongoDB-backed cookie sessions; no JWT conversion or database migration is required.
 
-## EJS variables to React props
+## Frontend and backend integration
 
-The Express controllers still use the same route paths and database queries. Each former render returns a JSON object. For example, GET /api/listings returns:
+React uses the current browser URL to fetch a JSON page from the Express API. The API retains the existing page response format. For example, GET /api/listings returns:
 
 ```json
 {
@@ -96,13 +96,13 @@ The Express controllers still use the same route paths and database queries. Eac
 }
 ```
 
-`App.jsx` selects the corresponding React view and spreads the server response into its props. The common layout receives `currUser`, `success`, `error`, and `reqPath` just as it did with EJS.
+`App.jsx` selects the corresponding React view and spreads the server response into its props. It renders the shared navigation, flash messages, and footer directly. Each form declares its API endpoint and HTTP method using `submitForm`, which handles browser validation, form encoding, and redirects. `utils/api.js` is the single place where API requests are sent.
 
-| Original route | HTTP method | JSON view / response |
+| Route | HTTP method | JSON view / response |
 |---|---|---|
 | /listings | GET | index: listPresent |
 | /listings/category/:categoryName | GET | index: listPresent |
-| /listings/search | POST | index: listPresent (matches accommodation title, location, country, or geocoded destination; otherwise redirectTo) |
+| /listings/search?destination=Islamabad | GET | index: listPresent (matches accommodation title, location, country, or geocoded destination; otherwise redirectTo) |
 | /listings/new | GET | new |
 | /listings | POST (multipart) | redirectTo |
 | /listings/:id | GET | show: listingDet, mapToken |
@@ -120,7 +120,7 @@ The logged-in Dashboard displays the user's listing count, portfolio average sta
 
 New registrations require a valid email address format and a password with at least 8 characters, including lowercase, uppercase, a number, and a special character. The form and backend both enforce these rules; the email check does not verify mailbox ownership. Existing users can still sign in with their existing passwords.
 
-React calls these routes with an /api prefix, leaving the browser page URLs unchanged. For example, the visible page /listings/123 uses GET /api/listings/123. When Express is run without a built frontend, the original unprefixed backend URLs are also available. Method-override form actions such as POST /listings/:id?_method=PUT remain supported.
+React calls these routes with an /api prefix, leaving the browser page URLs unchanged. For example, the visible page /listings/123 uses GET /api/listings/123. When Express is run without a built frontend, the original unprefixed backend URLs are also available. Search is a normal GET with a query parameter, so results can be refreshed, bookmarked, and revisited using browser history. React sends native PUT and DELETE requests for updates and removals. The old POST search and method-override routes remain supported for existing clients.
 
 Former res.redirect calls now send `{ "redirectTo": "/listings" }`. React navigates there and the following page request consumes the original session flash messages. Error pages receive `err: { status, message }` as a prop.
 
@@ -140,7 +140,7 @@ Express serves Frontend/dist at the original page URLs and the JSON API under /a
 npm test
 ```
 
-The backend tests exercise the JSON page contract and routes with mocked database models/sessions rather than using real service credentials. Full integration with MongoDB, Cloudinary and Mapbox requires your own configured services.
+The backend tests exercise the JSON page contract and routes with mocked database models/sessions rather than using real service credentials. Frontend tests cover API requests, redirects, errors, and form encoding. Full integration with MongoDB, Cloudinary and Mapbox requires your own configured services.
 
 The existing seed script in Backend/init is intentionally not run by startup. It deletes existing listings before inserting seed data; use it only against a disposable development database.
 

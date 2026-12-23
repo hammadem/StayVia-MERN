@@ -7,9 +7,10 @@ const clientPath = (path) => path.replace(/^\/api(?=\/|$)/, "") || "/";
 
 let isloggedin = (req, res, next) => {
     if (!req.isAuthenticated()) {
-        req.session.path = clientPath(req.originalUrl);
-        req.session.prepath = req.path;
-        req.session.baseUrl = clientPath(req.baseUrl);
+        // After login, return to a page rather than replaying a write request.
+        req.session.returnTo = req.method === "GET"
+            ? clientPath(req.originalUrl)
+            : req.params.id ? "/listings/" + encodeURIComponent(req.params.id) : "/listings";
         req.flash("error", "you must be logged in to perform this action");
         return res.navigate("/login", 401);
     }
@@ -17,9 +18,7 @@ let isloggedin = (req, res, next) => {
 };
 
 let redirectURL = (req, res, next) => {
-    res.locals.path = req.session.path;
-    res.locals.prepath = req.session.prepath;
-    res.locals.baseUrl = req.session.baseUrl;
+    res.locals.returnTo = req.session.returnTo;
     next();
 };
 

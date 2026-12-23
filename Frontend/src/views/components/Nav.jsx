@@ -1,7 +1,16 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
-export default function Nav({ currUser, onSubmit }) {
+export default function Nav({ currUser }) {
+    const navigate = useNavigate();
+
+    function searchListings(event) {
+        event.preventDefault();
+        const destination = new FormData(event.currentTarget).get('destination').trim();
+        if (!destination) return;
+        navigate('/listings/search?' + new URLSearchParams({ destination }));
+    }
+
     return (
         <nav className="navbar navbar-expand-md bg-white border-bottom sticky-top">
             <div className="row mt-2 logo-web">
@@ -20,8 +29,8 @@ export default function Nav({ currUser, onSubmit }) {
                     <Link className="nav-link explore-btn" to="/listings">Explore</Link>
                 </div>
                 <div className="navbar-nav ms-auto">
-                    <form className="d-flex" method="POST" action="/listings/search" role="search" onSubmit={onSubmit}>
-                        <input className="form-control me-2 search-bar" type="search" name="destination" minLength={1} maxLength={200} placeholder="Name or destination" aria-label="Search by accommodation name or destination" />
+                    <form className="d-flex" role="search" onSubmit={searchListings}>
+                        <input className="form-control me-2 search-bar" type="search" name="destination" required minLength={1} maxLength={200} placeholder="Name or destination" aria-label="Search by accommodation name or destination" />
                         <button className="btn search-btn" type="submit">Search<i className="fa-solid fa-magnifying-glass-location search-icon" style={{ color: '#ffffff' }}></i></button>
                     </form>
                 </div>

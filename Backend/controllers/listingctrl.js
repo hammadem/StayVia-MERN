@@ -73,7 +73,8 @@ let categoryFilter = async (req, res) => {
     res.page("index", { listPresent });
 };
 let searchListings = async (req, res) => {
-    const { destination } = req.body;
+    const destination = req.method === "GET" ? req.query.destination : req.body?.destination;
+    if (req.method === "GET" && destination === undefined) return res.navigate("/listings");
     if (typeof destination !== "string" || !destination.trim()) throw new ExpressError(400, "Enter an accommodation name or destination");
     const query = destination.trim();
     if (query.length > 200) throw new ExpressError(400, "Search must be 200 characters or fewer");
