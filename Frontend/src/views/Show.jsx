@@ -1,5 +1,5 @@
 import React from 'react';
-import Map from './includes/Map.jsx';
+import Map from './components/Map.jsx';
 
 export default function Show({ listingDet, currUser, mapToken, onSubmit, pending }) {
     const listingId = listingDet._id;

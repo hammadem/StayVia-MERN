@@ -1,5 +1,5 @@
 import React from 'react';
-import ListingFields from './includes/ListingFields.jsx';
+import ListingFields from './components/ListingFields.jsx';
 
 export default function Edit({ listing, originalURl, categories, onSubmit, pending }) {
     return <>

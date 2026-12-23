@@ -12,8 +12,7 @@ StayVia-MERN/
 │   ├── public/css/                # Original CSS and rating styles
 │   ├── src/
 │   │   ├── views/
-│   │   │   ├── includes/          # Nav, Flash, Footer, Map, shared form fields
-│   │   │   ├── layouts/           # Boilerplate layout
+│   │   │   ├── components/        # Boilerplate, Nav, Flash, Footer, Map, ListingFields
 │   │   │   ├── Index.jsx
 │   │   │   ├── Show.jsx
 │   │   │   ├── New.jsx

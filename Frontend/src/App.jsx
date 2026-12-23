@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import Boilerplate from './views/layouts/Boilerplate.jsx';
+import Boilerplate from './views/components/Boilerplate.jsx';
 import Index from './views/Index.jsx';
 import Show from './views/Show.jsx';
 import New from './views/New.jsx';
