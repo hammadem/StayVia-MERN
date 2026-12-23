@@ -86,7 +86,7 @@ Open http://localhost:5173/listings. The Vite proxy forwards /api requests to Ex
 
 ## Frontend and backend integration
 
-React Router in `Frontend/src/App.jsx` defines the browser routes. Pages call Axios directly with the small shared client in `utils/api.js` (for example, `api.get("/listings")` or `api.post("/listings", formData)`). They handle loading, submission, errors and navigation locally. App manages session state, protected routes and notifications. Forms use native HTML validation, with Joi on the server. The backend never selects a React component or returns a browser redirect.
+React Router in `Frontend/src/App.jsx` defines the browser routes. Pages call Axios directly with the small shared client in `utils/api.js` (for example, `api.get("/listings")` or `api.post("/listings", formData)`). They handle loading, submission, errors and navigation locally. One-time loads are plain Axios GET requests. Search and listing-ID changes use a local effect flag to ignore outdated responses; no request cancellation setup or custom API hooks are needed. App manages session state, protected routes and notifications. Forms use native HTML validation, with Joi on the server. The backend never selects a React component or returns a browser redirect.
 
 For example, the URL `/listings/123` renders ListingDetailsPage, which calls `GET /api/listings/123`. A collection request returns:
 

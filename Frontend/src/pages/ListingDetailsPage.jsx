@@ -14,15 +14,15 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
     const [pending, setPending] = useState(false);
 
     useEffect(() => {
-        const controller = new AbortController();
+        let active = true;
         setData(null);
         setLoadError('');
-        api.get(listingPath, { signal: controller.signal })
-            .then(response => { if (!controller.signal.aborted) setData(response.data); })
+        api.get(listingPath)
+            .then(({ data }) => { if (active) setData(data); })
             .catch(error => {
-                if (!controller.signal.aborted) setLoadError(error.response?.data?.message || 'Unable to load listing');
+                if (active) setLoadError(error.response?.data?.message || 'Unable to load listing');
             });
-        return () => controller.abort();
+        return () => { active = false; };
     }, [listingPath]);
 
     async function deleteListing() {
@@ -52,8 +52,8 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
             const { data } = await api.post(listingPath + '/reviews', fields);
             form.reset();
             notify(data.message);
-            const response = await api.get(listingPath);
-            setData(response.data);
+            const { data: updated } = await api.get(listingPath);
+            setData(updated);
         } catch (error) {
             if (error.response?.status === 401) onSessionExpired();
             else setError(error.response?.data?.message || 'Unable to post or refresh review');
@@ -69,8 +69,8 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
         try {
             const { data } = await api.delete(listingPath + '/reviews/' + reviewId);
             notify(data.message);
-            const response = await api.get(listingPath);
-            setData(response.data);
+            const { data: updated } = await api.get(listingPath);
+            setData(updated);
         } catch (error) {
             if (error.response?.status === 401) onSessionExpired();
             else setError(error.response?.data?.message || 'Unable to remove or refresh review');
