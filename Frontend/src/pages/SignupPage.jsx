@@ -2,22 +2,17 @@ import { useState } from 'react';
 import api from '../utils/api.js';
 
 export default function SignupPage({ onLogin }) {
-    const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
 
     async function handleSubmit(event) {
         event.preventDefault();
-        if (pending) return;
         const fields = Object.fromEntries(new FormData(event.currentTarget));
-        setPending(true);
         setError('');
         try {
             const { data } = await api.post('/auth/signup', fields);
             onLogin(data);
         } catch (error) {
             setError(error.response?.data?.message || 'Unable to sign up');
-        } finally {
-            setPending(false);
         }
     }
 
@@ -45,7 +40,7 @@ export default function SignupPage({ onLogin }) {
                             aria-describedby="password-requirements" />
                         <div className="form-text" id="password-requirements">At least 8 characters, including a lowercase letter, an uppercase letter, a number, and a special character.</div>
                     </div>
-                    <input type="submit" className="btn btn-success" value="SignUp" disabled={pending} /><br /><br />
+                    <input type="submit" className="btn btn-success" value="SignUp" /><br /><br />
                 </div>
             </div>
         </form>

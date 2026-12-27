@@ -9,25 +9,21 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
     const navigate = useNavigate();
     const listingPath = '/listings/' + encodeURIComponent(id);
     const [data, setData] = useState(null);
-    const [loadError, setLoadError] = useState('');
     const [error, setError] = useState('');
-    const [pending, setPending] = useState(false);
 
     useEffect(() => {
         let active = true;
         setData(null);
-        setLoadError('');
+        setError('');
         api.get(listingPath)
             .then(({ data }) => { if (active) setData(data); })
             .catch(error => {
-                if (active) setLoadError(error.response?.data?.message || 'Unable to load listing');
+                if (active) setError(error.response?.data?.message || 'Unable to load listing');
             });
         return () => { active = false; };
     }, [listingPath]);
 
     async function deleteListing() {
-        if (pending) return;
-        setPending(true);
         setError('');
         try {
             const { data } = await api.delete(listingPath);
@@ -36,17 +32,13 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
         } catch (error) {
             if (error.response?.status === 401) onSessionExpired();
             else setError(error.response?.data?.message || 'Unable to delete listing');
-        } finally {
-            setPending(false);
         }
     }
 
     async function addReview(event) {
         event.preventDefault();
-        if (pending) return;
         const form = event.currentTarget;
         const fields = Object.fromEntries(new FormData(form));
-        setPending(true);
         setError('');
         try {
             const { data } = await api.post(listingPath + '/reviews', fields);
@@ -57,14 +49,10 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
         } catch (error) {
             if (error.response?.status === 401) onSessionExpired();
             else setError(error.response?.data?.message || 'Unable to post or refresh review');
-        } finally {
-            setPending(false);
         }
     }
 
     async function deleteReview(reviewId) {
-        if (pending) return;
-        setPending(true);
         setError('');
         try {
             const { data } = await api.delete(listingPath + '/reviews/' + reviewId);
@@ -74,12 +62,10 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
         } catch (error) {
             if (error.response?.status === 401) onSessionExpired();
             else setError(error.response?.data?.message || 'Unable to remove or refresh review');
-        } finally {
-            setPending(false);
         }
     }
 
-    if (loadError) return <ErrorPage message={loadError} />;
+    if (!data && error) return <ErrorPage message={error} />;
     if (!data) return <p role="status" className="text-center mt-4">Loading...</p>;
     const { listing, mapToken } = data;
     const ownerName = listing.owner?.username;
@@ -112,7 +98,7 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
                         <Link to={listingPath + '/edit'} className="btn btn-dark show-btns">Edit</Link>
                     </div>
                     <div className="col-2">
-                        <button type="button" className="btn btn-dark del-btn show-btns" onClick={deleteListing} disabled={pending}>DELETE</button>
+                        <button type="button" className="btn btn-dark del-btn show-btns" onClick={deleteListing}>DELETE</button>
                     </div>
                 </div>}
                 <div className="mb-3">
@@ -135,7 +121,7 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
                                 <label htmlFor="comment" className="form-label">comment:</label>
                                 <textarea name="comment" id="comment" cols={30} rows={5} className="form-control" required />
                             </div>
-                            <input type="submit" value="submit" className="mb-3 btn btn-outline-dark" disabled={pending} />
+                            <input type="submit" value="submit" className="mb-3 btn btn-outline-dark" />
                         </form>
                         <hr />
                     </>}
@@ -149,7 +135,7 @@ export default function ListingDetailsPage({ user, notify, onSessionExpired }) {
                                 <p className="card-text">{review.comment}</p>
                                 <span>{Array.from({ length: 5 }, (_, i) => i < review.rating ? '★' : '☆').join(' ')}</span>
                                 {user && review.author?._id === user._id && <div className="mt-2">
-                                    <button type="button" className="btn dark-btn" onClick={() => deleteReview(review._id)} disabled={pending}>remove</button>
+                                    <button type="button" className="btn dark-btn" onClick={() => deleteReview(review._id)}>remove</button>
                                 </div>}
                             </div>
                         </div>)}

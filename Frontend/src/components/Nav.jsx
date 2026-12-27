@@ -1,21 +1,16 @@
-import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '../utils/api.js';
 
 export default function Nav({ user, onLogout, notify }) {
     const navigate = useNavigate();
     const location = useLocation();
-    const [pending, setPending] = useState(false);
 
     async function logout() {
-        setPending(true);
         try {
             const { data } = await api.post('/auth/logout');
             onLogout(data);
         } catch (error) {
             notify(error.response?.data?.message || 'Unable to log out', true);
-        } finally {
-            setPending(false);
         }
     }
 
@@ -60,7 +55,7 @@ export default function Nav({ user, onLogout, notify }) {
                     </>}
                     {user && <>
                         <Link className="nav-link" to="/dashboard"><b>Dashboard</b></Link>
-                        <button className="nav-link btn btn-link" type="button" onClick={logout} disabled={pending}><b>logout</b></button>
+                        <button className="nav-link btn btn-link" type="button" onClick={logout}><b>logout</b></button>
                     </>}
                 </div>
             </div>

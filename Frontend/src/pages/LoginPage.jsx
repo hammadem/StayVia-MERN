@@ -2,22 +2,17 @@ import { useState } from 'react';
 import api from '../utils/api.js';
 
 export default function LoginPage({ onLogin }) {
-    const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
 
     async function handleSubmit(event) {
         event.preventDefault();
-        if (pending) return;
         const fields = Object.fromEntries(new FormData(event.currentTarget));
-        setPending(true);
         setError('');
         try {
             const { data } = await api.post('/auth/login', fields);
             onLogin(data);
         } catch (error) {
             setError(error.response?.data?.message || 'Unable to log in');
-        } finally {
-            setPending(false);
         }
     }
 
@@ -36,7 +31,7 @@ export default function LoginPage({ onLogin }) {
                         <label htmlFor="password" className="form-label">password: </label>
                         <input type="password" name="password" className="form-control" id="password" required />
                     </div>
-                    <input type="submit" className="btn btn-success" value="SignIn" disabled={pending} /><br /><br />
+                    <input type="submit" className="btn btn-success" value="SignIn" /><br /><br />
                 </div>
             </div>
         </form>
