@@ -8,27 +8,23 @@ export default function EditListingPage({ user, notify, onSessionExpired }) {
     const { id } = useParams();
     const navigate = useNavigate();
     const [listing, setListing] = useState(null);
-    const [loadError, setLoadError] = useState('');
     const [error, setError] = useState('');
-    const [pending, setPending] = useState(false);
 
     useEffect(() => {
         let active = true;
         setListing(null);
-        setLoadError('');
+        setError('');
         api.get('/listings/' + encodeURIComponent(id))
             .then(({ data }) => { if (active) setListing(data.listing); })
             .catch(error => {
-                if (active) setLoadError(error.response?.data?.message || 'Unable to load listing');
+                if (active) setError(error.response?.data?.message || 'Unable to load listing');
             });
         return () => { active = false; };
     }, [id]);
 
     async function handleSubmit(event) {
         event.preventDefault();
-        if (pending) return;
         const formData = new FormData(event.currentTarget);
-        setPending(true);
         setError('');
         try {
             const { data } = await api.put('/listings/' + listing._id, formData);
@@ -37,12 +33,10 @@ export default function EditListingPage({ user, notify, onSessionExpired }) {
         } catch (error) {
             if (error.response?.status === 401) onSessionExpired();
             else setError(error.response?.data?.message || 'Unable to update listing');
-        } finally {
-            setPending(false);
         }
     }
 
-    if (loadError) return <ErrorPage message={loadError} />;
+    if (!listing && error) return <ErrorPage message={error} />;
     if (!listing) return <p role="status" className="text-center mt-4">Loading...</p>;
     if (listing.owner?._id !== user._id) return <ErrorPage message="You're not the owner of this listing" />;
     return <>
@@ -53,7 +47,7 @@ export default function EditListingPage({ user, notify, onSessionExpired }) {
                 <div className="col-8 offset-2">
                     {error && <p className="alert alert-danger" role="alert">{error}</p>}
                     <ListingFields key={listing._id} listing={listing} />
-                    <input type="submit" className="btn btn-dark" value="save changes" disabled={pending} /><br /><br />
+                    <input type="submit" className="btn btn-dark" value="save changes" /><br /><br />
                 </div>
             </div>
         </form>
